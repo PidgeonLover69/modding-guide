@@ -75,7 +75,7 @@ This is the short version. Chapters 2 and 3 have every step and what to do when 
 - [ViceHook](https://github.com/0x000NULL/vicehook), the mod loader. It is not part of this guide.
 - The free Visual Studio Build Tools (chapter 2).
 
-Tested on Windows 11 with an NVIDIA card and ViceHook 0.3.2: all nine examples were built, loaded and used with the keyboard, and eight of them did what their README says. In `05-camera` the game took its own camera back when the player walked; that is fixed in the code, but the fix has not been tried in the game yet. Not tested: controllers, other graphics cards, and the parts that only newer ViceHook versions have.
+Tested on Windows 11 with an NVIDIA card and ViceHook 0.3.2: all nine examples were built, loaded and used with the keyboard, and they did what their README says. One exception: in the first run of `05-camera` the game took its own camera back when the player walked. The example now watches for that. In the second run its camera stayed on while walking and in a car, but the game did not try to take it back, so that part of the code has not been seen at work. Not tested: controllers, other graphics cards, and the parts that only newer ViceHook versions have.
 
 The loader functions the examples use were compared with ViceHook's public SDK, version 0.34.0. Older versions may not have all of them. The examples import only the basic ones; the others, for example the clean-up when you press Insert, they look up while the game runs, do without them when they are missing, and say so in `ViceHook.log` or on the screen.
 

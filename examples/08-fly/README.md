@@ -40,7 +40,7 @@ Copy `build\Fly.asi` into your mods folder, next to `ViceHook.dll`. Start the ga
 - Space and Ctrl: up and down. Over a roof, the height counts from the roof.
 - While flying, W, A, S, D, Space and Ctrl do nothing else in the game. When ViceHook has `holdGamePad`, the same goes for the left stick and the triggers; older versions may not have it, and then `ViceHook.log` says so.
 - Fly low and slow with Ctrl held: `Fly: landed`, and the player stands on the ground.
-- Page Down high up: `Fly: put down on the ground below`. Over water or where the ground is not loaded, the player falls instead, and nothing hurts it for 3 seconds.
+- Page Down high up: `Fly: put down on the ground below`. Nothing hurts the player for 3 more seconds. Over water, the ground is the bottom: the player is put down there and swims up, and the height at the bottom of the screen counts from there too. Where the ground is not loaded, the player falls.
 - In a car, Page Down: `Fly: get out of the vehicle first`.
 - Insert while flying: the player is put down on the ground below (on a ViceHook without unload handlers, its next copy does it, see `examples/common/note.h`).
 
