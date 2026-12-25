@@ -1,0 +1,21 @@
+; loader.def: the functions of ViceHook.dll that the examples import.
+; build.bat makes ViceHook.lib from it:  lib /machine:x64 /def:loader.def /out:ViceHook.lib
+; Part of the modding guide examples. MIT License, see LICENSE in the root of this repository.
+LIBRARY ViceHook.dll
+EXPORTS
+    scriptRegister
+    scriptUnregister
+    scriptWait
+    nativeInit
+    nativePush64
+    nativeCall
+    nativeExists
+    keyboardHandlerRegister
+    keyboardHandlerUnregister
+    blockGameInput
+    drawRect
+    drawText
+    showNotification
+    getGameVersion
+    getHookVersion
+    logLine
