@@ -38,7 +38,6 @@ public:
     bool open = false;
     int at = 0;  // the selected row
 
-    Row& row(int i) { return rows_[i]; }
     const Row& row(int i) const { return rows_[i]; }
     int count() const { return count_; }
 

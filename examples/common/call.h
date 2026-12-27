@@ -9,18 +9,17 @@
 #pragma once
 #include <string.h>
 
+#include <type_traits>
+
 #include "loader.h"
 
 namespace game {
 
 namespace detail {
-template <typename A, typename B> struct same { static constexpr bool value = false; };
-template <typename A> struct same<A, A> { static constexpr bool value = true; };
-
 template <typename T>
 inline void push(const T& value) {
     static_assert(sizeof(T) <= 16, "an argument is one or two cells");
-    if constexpr (same<T, bool>::value) {
+    if constexpr (std::is_same_v<T, bool>) {
         nativePush64(value ? 1 : 0);
     } else {
         uint64_t cells[2] = {0, 0};
@@ -35,16 +34,16 @@ template <typename Result, typename... Args>
 inline Result call(uint64_t id, Args... args) {
     nativeInit(id);
     (detail::push(args), ...);
-    if constexpr (detail::same<Result, void>::value) {
+    if constexpr (std::is_same_v<Result, void>) {
         nativeCall();
     } else {
         const uint64_t* cells = nativeCall();
         Result out{};
-        if constexpr (detail::same<Result, bool>::value) {
+        if constexpr (std::is_same_v<Result, bool>) {
             out = (cells[0] & 0xFF) != 0;
         } else {
             static_assert(sizeof(Result) <= 16, "a result is one or two cells");
-            memcpy(&out, cells, sizeof(Result));
+            memcpy(static_cast<void*>(&out), cells, sizeof(Result));
         }
         return out;
     }

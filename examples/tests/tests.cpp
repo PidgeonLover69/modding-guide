@@ -1,13 +1,22 @@
 // tests.cpp: tests for the parts of the examples that are only arithmetic and text: key names,
-// the settings file, the menu, the camera that follows, the flight model and the name hash.
-// They need no game and no Windows. README.md in this folder says how to run them.
+// the settings file, the menu, the camera that follows, the flight model, the name hash, the
+// saved places and the steering of a follower. A last test checks that the chapters still show
+// the example files as they are. They need no game and no Windows. README.md in this folder says
+// how to run them.
 // Part of the modding guide examples. MIT License, see LICENSE in the root of this repository.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+
 #include "../05-camera/follow.h"
 #include "../08-fly/flight.h"
+#include "../10-places/places.h"
+#include "../11-follow/steer.h"
 #include "../common/hash.h"
 #include "../common/ini.h"
 #include "../common/keys.h"
@@ -324,6 +333,113 @@ static void nameHash() {
     CHECK(joaat("") == 0);
 }
 
+static void savedPlaces() {
+    float v[4];
+    CHECK(places::fourNumbers("120.5, -340.25, 21, 1.5708", v) && v[0] == 120.5f && v[1] == -340.25f && v[3] == 1.5708f);
+    CHECK(places::fourNumbers("1,2,3,4", v));
+    CHECK(!places::fourNumbers("1, 2, 3", v));
+    CHECK(!places::fourNumbers("1, 2, 3, 4, 5", v));
+    CHECK(!places::fourNumbers("1, 2, x, 4", v));
+    CHECK(!places::fourNumbers("1, 2, nan, 4", v));
+
+    places::Place list[3];
+    snprintf(list[0].name, sizeof list[0].name, "Beach");
+    list[0].x = 1.5f, list[0].y = -2.25f, list[0].z = 3, list[0].heading = -1.5708f;
+    snprintf(list[1].name, sizeof list[1].name, "Place 2");
+    list[1].x = 100000, list[1].y = 0, list[1].z = -5, list[1].heading = 3.1416f;
+    char text[1024];
+    const size_t n = places::write(text, sizeof text, list, 2);
+    CHECK(n > 0 && n < sizeof text);
+    places::Place back[places::kMost];
+    int bad = -1;
+    CHECK(places::read(text, n, back, places::kMost, &bad) == 2 && bad == 0);
+    CHECK(strcmp(back[0].name, "Beach") == 0 && back[0].x == 1.5f && back[0].y == -2.25f && near(back[0].heading, -1.5708f, 1e-4f));
+    CHECK(strcmp(back[1].name, "Place 2") == 0 && back[1].x == 100000 && back[1].z == -5);
+    CHECK(places::write(text, 40, list, 2) == 0);  // too small: nothing half written
+
+    // A file the player changed: a renamed place, a broken line, junk, too many places.
+    const char edited[] = "; mine\r\nHome = 1, 2, 3, 0\r\nbroken = 1, 2\r\njunk\r\n"
+                          "a=0,0,0,0\nb=0,0,0,0\nc=0,0,0,0\nd=0,0,0,0\ne=0,0,0,0\nf=0,0,0,0\ng=0,0,0,0\nh=0,0,0,0\ni=0,0,0,0\nj=0,0,0,0\n";
+    const int count = places::read(edited, sizeof edited - 1, back, places::kMost, &bad);
+    CHECK(count == places::kMost);
+    CHECK(strcmp(back[0].name, "Home") == 0 && back[0].z == 3);
+    CHECK(bad == 3);  // broken, junk, and the eleventh place
+}
+
+static void steering() {
+    steer::Tune t;
+    steer::Vec player;  // at 0, 0, facing north
+    // From 60 m south, the follower goes north at top speed.
+    steer::Vec me;
+    me.y = -60;
+    steer::Answer a = steer::step(me, 0, player, t, 1.0f / 60);
+    CHECK(near(a.distance, 60, 1e-3f));
+    CHECK(near(a.vx, 0, 1e-4f) && a.vy > 0);
+    CHECK(near(a.vx * a.vx + a.vy * a.vy, t.topSpeed * t.topSpeed, 0.01f));  // far: top speed
+    // Left alone it comes to rest about `gap` metres away, and never closer.
+    for (int i = 0; i < 1200; ++i) me.y += steer::step(me, 0, player, t, 1.0f / 60).vy / 60;
+    CHECK(me.y <= -t.gap && near(me.y, -t.gap, 0.05f));
+    // Closer than that it stands still, on every side.
+    me.y = 7;
+    a = steer::step(me, 0, player, t, 1.0f / 60);
+    CHECK(a.vx == 0 && a.vy == 0);
+    // It turns toward where it goes, but not faster than turnRate.
+    me.x = -30, me.y = 0;  // west of the player: it must go east, heading -pi/2
+    a = steer::step(me, 0, player, t, 0.05f);
+    CHECK(a.vx > 0 && near(a.vy, 0, 1e-3f));
+    CHECK(near(a.heading, -t.turnRate * 0.05f, 1e-4f));
+    float heading = 0;
+    for (int i = 0; i < 200; ++i) heading = steer::step(me, heading, player, t, 0.05f).heading;
+    CHECK(near(heading, -steer::kPi / 2, 1e-3f));
+    // The point behind someone facing west (heading pi/2) is east of them.
+    const steer::Vec b = steer::behind(player, steer::kPi / 2, 8);
+    CHECK(near(b.x, 8, 1e-4f) && near(b.y, 0, 1e-3f));
+    // Bad numbers make no bad answers.
+    steer::Vec odd;
+    odd.x = NAN;
+    a = steer::step(odd, NAN, player, t, 1.0f / 60);
+    CHECK(isfinite(a.vx) && isfinite(a.vy) && isfinite(a.heading));
+    // Two ticks at the same moment: the speed stays, the heading waits.
+    a = steer::step(me, 0, player, t, 0);
+    CHECK(a.vx > 0 && a.heading == 0);
+}
+
+// The chapters show some example files whole ("This is `examples/...`, the whole file:"). This
+// checks that each such listing is still the file as it is, so text and code cannot drift apart.
+static std::string readText(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::stringstream all;
+    all << in.rdbuf();
+    std::string text = all.str(), out;
+    for (char c : text) if (c != '\r') out += c;
+    return out;
+}
+
+static void chaptersShowTheFiles() {
+    const std::filesystem::path docs = "../../docs";
+    int listings = 0;
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(docs, error)) {
+        if (entry.path().extension() != ".md") continue;
+        const std::string text = readText(entry.path());
+        const std::string start = "This is `examples/";
+        for (size_t at = text.find(start); at != std::string::npos; at = text.find(start, at + 1)) {
+            const size_t nameEnd = text.find('`', at + start.size());
+            if (nameEnd == std::string::npos || text.compare(nameEnd, 17, "`, the whole file") != 0) continue;
+            const std::string name = text.substr(at + start.size(), nameEnd - at - start.size());
+            const size_t open = text.find("```cpp\n", nameEnd);
+            const size_t close = open == std::string::npos ? open : text.find("\n```\n", open);
+            const std::string shown = close == std::string::npos ? "" : text.substr(open + 7, close - open - 6);
+            const std::string file = readText(std::filesystem::path("..") / name);
+            ++listings;
+            if (shown != file) printf("  %s shows examples/%s, but not as the file is now\n", entry.path().filename().string().c_str(), name.c_str());
+            CHECK(!file.empty() && shown == file);
+        }
+    }
+    if (listings == 0) printf("  no listings found: run the tests in examples/tests\n");
+    CHECK(listings >= 2);
+}
+
 int main() {
     keyNames();
     iniLines();
@@ -332,6 +448,9 @@ int main() {
     followCamera();
     flightModel();
     nameHash();
+    savedPlaces();
+    steering();
+    chaptersShowTheFiles();
     printf("%d checks, %d failed\n", g_checked, g_failed);
     return g_failed ? 1 : 0;
 }

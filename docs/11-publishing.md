@@ -69,15 +69,14 @@ Dragon Mode's `INSTALL.md` is a complete example, with a table of messages.
 - **Keep a changelog** (`CHANGELOG.md`): for each version, a few lines of what changed, in the player's words.
 - **Name the game version** your mod was made for. For a mod that only calls natives, say which version you tested; for one that reads the game's memory, say that it works on that version only, and stays off on others.
 - **Write the version into your log** at every start (09-template does), so a bug report tells you which one the player has.
-- **Tell ViceHook what you need.** Recent ViceHook versions read a file `YourMod.manifest.ini` beside `YourMod.asi` (older versions may not):
+- **Tell ViceHook what you need.** Since 0.21.0, ViceHook reads a file `YourMod.manifest.ini` beside `YourMod.asi`:
 
   ```ini
   [plugin]
   min_vicehook = 0.2.0
-  version = 1.0.0
   ```
 
-  Set `min_vicehook` to the oldest version you know your mod loads on, not higher: functions you look up at run time do not count. A player whose ViceHook is too old then gets a plain message instead of a plugin that silently does not load. ViceHook's [plugin page](https://github.com/0x000NULL/vicehook/blob/main/docs/wiki/asi-mods.md) lists the other keys.
+  Set `min_vicehook` to the oldest version you know your mod loads on, not higher: functions you look up at run time do not count. A player whose ViceHook is too old then gets a plain message instead of a plugin that silently does not load. A ViceHook older than 0.21.0 does not read the file at all. With `version`, `github` and `asset` the manifest also lets ViceHook tell players about a newer release of your mod. ViceHook's [plugin page](https://github.com/0x000NULL/vicehook/blob/main/docs/wiki/asi-mods.md) lists all keys.
 
 ## Bug reports
 
@@ -116,7 +115,7 @@ Before you publish, search the whole folder and its git history for your user na
 ## When it does not work
 
 - **Players say "it does nothing".** Ask for `ViceHook.log`. Most often the `.asi` is in a folder inside the mods folder, or their ViceHook is older than your mod needs (a manifest helps).
-- **Players get "Windows error 127".** Your plugin imports a ViceHook function their version does not have. Look it up at run time instead (`newer.h`), or say the version in the manifest.
+- **Players get "Windows error 127".** Your plugin imports a ViceHook function their version does not have. Look it up at run time instead (`newer.h`), or say the version in the manifest. [examples/common](../examples/common/README.md#which-vicehook-you-need) says which function came with which version.
 - **Players get "Windows error 126".** Your plugin needs a DLL they do not have. Build with `/MT`, as the examples' `build.bat` does, so that the C++ runtime is inside your plugin.
 - **A virus scanner warns about the zip.** New, unsigned DLLs are often flagged. Publish the source, the build command and the checksum, so that anyone can check what is inside.
 - **Someone copied your mod without credit.** Your licence says what they must do. Ask them politely first.

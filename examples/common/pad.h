@@ -2,48 +2,46 @@
 //
 // Part of the modding guide examples. MIT License, see LICENSE in the root of this repository.
 //
-// ViceHook exports getPadState; older versions may not have it. It gives every controller it reads, merged, in
-// the same layout as Windows' XINPUT_GAMEPAD. It is looked up while the game runs, so that the
-// plugin still loads under a ViceHook without it; there pad::read just answers false.
+// ViceHook's getPadState (since ViceHook 0.6.0) gives every controller it reads, merged, in the
+// same layout as Windows' XINPUT_GAMEPAD. It is looked up while the game runs (newer.h), so that
+// the plugin still loads under an older ViceHook; there pad::read just answers false.
+// The button bits are in keys.h: keys::kLB, keys::kDpadUp and so on.
 // Only call pad::read from your script.
 #pragma once
-#include "loader.h"
+#include "keys.h"
+#include "newer.h"
+
+#pragma comment(lib, "user32.lib")  // GetForegroundWindow, GetWindowThreadProcessId
 
 namespace pad {
 
-// The button bits. They are the same numbers as XINPUT_GAMEPAD_* in Windows' xinput.h.
-enum : uint16_t {
-    kDpadUp = 0x0001, kDpadDown = 0x0002, kDpadLeft = 0x0004, kDpadRight = 0x0008,
-    kMenu = 0x0010, kView = 0x0020, kLeftStick = 0x0040, kRightStick = 0x0080,
-    kLB = 0x0100, kRB = 0x0200, kA = 0x1000, kB = 0x2000, kX = 0x4000, kY = 0x8000,
-};
-
 struct State {
-    uint16_t buttons = 0;                         // the bits above
+    uint16_t buttons = 0;                         // keys::kLB | keys::kA ...
     uint8_t leftTrigger = 0, rightTrigger = 0;    // 0 to 255
     int16_t leftX = 0, leftY = 0, rightX = 0, rightY = 0;  // -32768 to 32767, up and right positive
 };
 static_assert(sizeof(State) == 12, "the loader's layout");
 
-namespace detail {
-typedef BOOL (*GetPadState)(State*);
-inline GetPadState lookUp() {
-    static const GetPadState get = [] {
-        const HMODULE loader = GetModuleHandleW(L"ViceHook.dll");
-        return loader ? reinterpret_cast<GetPadState>(GetProcAddress(loader, "getPadState")) : nullptr;
-    }();
-    return get;
-}
-}  // namespace detail
+typedef BOOL (*GetPadState)(State* out);
 
 // True when this ViceHook has getPadState at all.
-inline bool available() { return detail::lookUp() != nullptr; }
+inline bool available() { return newer::find<GetPadState>("getPadState") != nullptr; }
 
-// Fills `out` and answers true when a controller was read. All zero and false otherwise.
+// True when the game window is the one in front. ViceHook passes controller buttons on also while
+// the game is only visible behind another program, and a player there should not start things.
+inline bool gameInFront() {
+    const HWND w = GetForegroundWindow();
+    DWORD process = 0;
+    if (w) GetWindowThreadProcessId(w, &process);
+    return w && process == GetCurrentProcessId();
+}
+
+// Fills `out` and answers true when a controller was read and the game is in front.
+// All zero and false otherwise.
 inline bool read(State* out) {
     *out = State{};
-    const detail::GetPadState get = detail::lookUp();
-    return get && get(out) != FALSE;
+    const GetPadState get = newer::find<GetPadState>("getPadState");
+    return get && gameInFront() && get(out) != FALSE;
 }
 
 }  // namespace pad

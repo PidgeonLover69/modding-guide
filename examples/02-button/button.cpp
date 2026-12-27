@@ -12,7 +12,7 @@
 namespace {
 
 const DWORD kKey = VK_F9;                                   // the keyboard key
-const uint16_t kCombo = pad::kLB | pad::kDpadLeft;          // the controller buttons, held together
+const uint16_t kCombo = keys::kLB | keys::kDpadLeft;        // the controller buttons, held together
 
 // Set by the keyboard handler, read and cleared by the script. The loader calls keyboard
 // handlers on the script thread, between two passes of the script, so a plain bool is enough.
@@ -43,6 +43,7 @@ void scriptMain() {
     char line[128];
     for (;;) {
         // The controller: act once when both buttons are held, not again until they are let go.
+        // pad::read answers false while another program is in front.
         pad::State p;
         const bool combo = pad::read(&p) && (p.buttons & kCombo) == kCombo;
         if (combo) blockGameInput(VH_BLOCK_PAD_NAV);   // this frame, the game does not see the D-pad

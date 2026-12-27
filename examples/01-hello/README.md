@@ -6,14 +6,14 @@ Explained in [chapter 3](../../docs/03-first-mod.md), part 1.
 
 ## Build
 
-In "x64 Native Tools Command Prompt for VS 2022":
+Double-click `build.bat`, or type in a command window:
 
 ```bat
 cd /d C:\modding-guide\examples\01-hello
 build.bat
 ```
 
-Result: `build\Hello.asi`. To build and copy it into your mods folder in one go:
+Result: `build\Hello.asi`. To build and copy it into your mods folder in one go, drop the mods folder on `build.bat`, or type:
 
 ```bat
 build.bat "C:\path\to\your\mods"

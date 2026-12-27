@@ -91,7 +91,7 @@ ViceHook draws on a flat layer over the whole game window.
 - **Width and height** of a box are in the same units: `0.34` is a bit more than a third of the window's width.
 - **Text size** is the height of the text as a part of the window's height. `0.022` is about 24 pixels on a 1080-pixel-high screen.
 - **align**: `0` left (x is where the text starts), `1` centre (x is the middle), `2` right (x is where it ends).
-- **Colours** are written as `0xRRGGBBAA`: two hexadecimal digits each for red, green, blue and opacity, from `00` to `FF`. `0xFFFFFFFF` is white and fully visible. `0x101418C0` is nearly black and a bit see-through. `0xFF0000FF` would be red.
+- **Colours** are written as `0xRRGGBBAA`: two hexadecimal digits each for red, green, blue and opacity, from `00` to `FF`. Hexadecimal counts with sixteen digits, 0 to 9 and then A to F, so `FF` is 255, the most; `0x` in front only says that a number is written this way. `0xFFFFFFFF` is white and fully visible. `0x101418C0` is nearly black and a bit see-through. `0xFF0000FF` would be red.
 
 The layer is emptied in every frame. That is why the box and the text are drawn inside the loop. If you draw them only once, they flash for one frame and are gone.
 
@@ -114,7 +114,7 @@ This is `examples/02-button/button.cpp`, the whole file:
 namespace {
 
 const DWORD kKey = VK_F9;                                   // the keyboard key
-const uint16_t kCombo = pad::kLB | pad::kDpadLeft;          // the controller buttons, held together
+const uint16_t kCombo = keys::kLB | keys::kDpadLeft;        // the controller buttons, held together
 
 // Set by the keyboard handler, read and cleared by the script. The loader calls keyboard
 // handlers on the script thread, between two passes of the script, so a plain bool is enough.
@@ -145,6 +145,7 @@ void scriptMain() {
     char line[128];
     for (;;) {
         // The controller: act once when both buttons are held, not again until they are let go.
+        // pad::read answers false while another program is in front.
         pad::State p;
         const bool combo = pad::read(&p) && (p.buttons & kCombo) == kCombo;
         if (combo) blockGameInput(VH_BLOCK_PAD_NAV);   // this frame, the game does not see the D-pad
@@ -187,7 +188,7 @@ It uses three more headers from `examples/common`:
 
 - `natives.h`: the few game functions that the examples call, each with its id.
 - `call.h`: the code that makes such a call. `natives.h` uses it.
-- `pad.h`: reads the controller.
+- `pad.h`: reads the controller. It includes `keys.h`, which names the buttons (`keys::kLB`, `keys::kDpadLeft`) and the keys.
 
 ### The keyboard handler
 
@@ -200,6 +201,8 @@ It uses three more headers from `examples/common`:
 The handler only sets `g_keyPressed`. It does not heal the player itself, because game functions must not be called from a keyboard handler. The script sees the flag in its next tick and does the work there. ViceHook calls the handlers on the script thread, between two ticks, so a plain `bool` is safe here.
 
 `keyboardHandlerUnregister(onKey)` in `DLL_PROCESS_DETACH` removes the handler again before the plugin is unloaded.
+
+ViceHook also sends the controller's buttons to keyboard handlers, as the codes `VK_GAMEPAD_A` and so on. This example reads the controller through `pad.h` instead, which gives the sticks and triggers too.
 
 ### Calling the game
 
@@ -216,13 +219,13 @@ How a call works inside, in `call.h`: `nativeInit(id)` starts it, `nativePush64`
 
 ### The controller
 
-`pad::read(&p)` fills `p` with the controller's state, and answers false when there is no controller. `p.buttons` holds one bit for each button. `pad.h` names them `pad::kLB`, `pad::kDpadLeft` and so on; they are the same numbers that Windows uses for Xbox controllers.
+`pad::read(&p)` fills `p` with the controller's state, and answers false when there is no controller, or when another program is in front of the game. (ViceHook passes on the controller also while the game is only visible behind another window; a player typing there should not fill their health by accident.) `p.buttons` holds one bit for each button. `keys.h` names them `keys::kLB`, `keys::kDpadLeft` and so on; they are the same numbers that Windows itself uses for controllers (XInput).
 
 - `(p.buttons & kCombo) == kCombo` is true while both LB and D-pad left are held.
 - `combo && !comboBefore` is true only in the first frame of that. Without it, the health would be filled in every frame while you hold the buttons.
 - `blockGameInput(VH_BLOCK_PAD_NAV)` keeps the D-pad, A and B from the game for this one frame. So the game does not also react to D-pad left while LB is held. LB itself still reaches the game.
 
-`pad.h` asks ViceHook for `getPadState` while the game runs instead of importing it. Older ViceHook versions may not have `getPadState`. A plugin that imports a function ViceHook does not have is not loaded at all (the log says `Windows error 127`). This way the plugin still loads on a ViceHook without it and just works with the keyboard only. The log line `Button: started, ...` says which.
+`pad.h` asks ViceHook for `getPadState` while the game runs instead of importing it, because ViceHook has it only since version 0.6.0. A plugin that imports a function ViceHook does not have is not loaded at all (the log says `Windows error 127`). This way the plugin still loads on an older ViceHook and just works with the keyboard only. The log line `Button: started, ...` says which. The same idea, for any ViceHook function, is in `examples/common/newer.h`.
 
 ### The line on the screen
 
@@ -237,7 +240,7 @@ ViceHook's `natives.h` lists every native its authors know, sorted into groups l
 static inline int GET_ENTITY_HEALTH(Entity p0) { return vh::invoke<int>(0x158C3F087DC97878ull, p0); }
 ```
 
-The comment line above each native says how sure its authors are: `verified-high` or `verified-medium` means it was checked in the game. `guide` means the name comes from elsewhere and was not checked. Prefer checked ones.
+The comment line above each native says how sure its authors are: `verified-high` or `verified-medium` means it was checked in the game. `corroborated` means the name comes from other people's work and fits the game's own order, but what it does was not checked; most natives in the examples are of this kind. `guide` means a name nobody checked. Prefer checked ones, and try the others in ViceHook's console first. Chapter 4 has the whole list of these words.
 
 To use one in the examples:
 
@@ -251,16 +254,24 @@ You can also include ViceHook's own `natives.h` in your mod instead, with all na
 
 1. **Another key.** In `button.cpp`, change `VK_F9` to `VK_F10`. Build, copy, press Insert. Now F10 fills your health. Change the text in the line on the screen too.
 2. **Half, not full.** In `fillHealth`, set the health to `most / 2`. What happens when your health is already above half?
-3. **Where am I?** Add a second line under the first, with your position. `ENTITY::GET_ENTITY_COORDS(me, FALSE)` gives a `Vector3`; print `pos.x`, `pos.y` and `pos.z` with `%.1f`. Draw it at `y = 0.07` so that it sits under the first box.
+3. **Where am I?** Add a second line under the first, with your position. `ENTITY::GET_ENTITY_COORDS(me, FALSE)` gives a `Vector3`. In `snprintf`, `%.1f` writes a number with one digit after the point; pass each one as `double(pos.x)`, so the compiler does not warn:
+
+   ```cpp
+   // A part: inside the loop, after the first line is drawn.
+   const Vector3 pos = ENTITY::GET_ENTITY_COORDS(me, FALSE);
+   snprintf(line, sizeof line, "x %.1f   y %.1f   z %.1f", double(pos.x), double(pos.y), double(pos.z));
+   drawText(line, 0.03f, 0.077f, 0.022f, 0xFFFFFFFF, 0);
+   ```
 4. **A different colour.** Make the box dark blue: `0x102040C0`.
 
 ## When it does not work
 
 - **The key does nothing.** The game window must be in front. ViceHook passes no keys to plugins while its own console is open. Another mod may use the same key: try another one. Keys also do not reach plugins that ask Windows directly: while a menu keeps the keyboard from the game, Windows answers "no key pressed" for the whole game. That is why the examples use ViceHook's keyboard handler.
-- **The controller does nothing.** Look in `ViceHook.log` for `Button: started, keyboard only`. Then `pad.h` did not find `getPadState` in your ViceHook (older versions may not have it), and only the keyboard works. If it says `keyboard and controller`, hold LB, then press D-pad left while LB is still held.
+- **The controller does nothing.** Look in `ViceHook.log` for `Button: started, keyboard only`. Then your ViceHook is older than 0.6.0 and has no `getPadState`, and only the keyboard works. If it says `keyboard and controller`, check that the game window is in front, hold LB, then press D-pad left while LB is still held.
 - **LB opens something in the game.** The game still sees LB. Chapter 5 shows how to keep buttons from the game, and how to let players choose their own buttons.
 - **The line shows `Health 0 of 0`.** The game functions answered zero. A native that does not exist in this version of the game answers zero, and so does a call that ViceHook refused or caught. `ViceHook.log` says when it refused or caught one.
 - **Nothing is drawn.** Check that `drawRect` and `drawText` are inside the loop, before `scriptWait(0)`. Check the colour: `00` as the last two digits means fully see-through.
 - **The game freezes.** Your loop has a path without `scriptWait`. Every pass must reach it.
-- **The game goes on, but your mod stopped.** ViceHook catches a crash in a plugin's script, stops that script and writes a line with `faulted` and the place, like `Button.asi+0x1A2B`. After the third fault it switches the plugin off. Older versions may not do this. Fix the fault, build, and press Insert.
+- **The game goes on, but your mod stopped.** ViceHook catches a crash in a plugin's script, stops that script and writes a line with `faulted` and the place, like `Button.asi+0x1A2B`. After the third fault it switches the plugin off. Fix the fault, build, and press Insert.
 - **`error C2065: 'VK_F10': undeclared identifier`** or a similar compile error. Check the spelling, upper and lower case included. The first error in the list is the one to fix; the others often follow from it.
+- **Still nothing.** [When nothing happens](nothing-happens.md) goes through every check in order.

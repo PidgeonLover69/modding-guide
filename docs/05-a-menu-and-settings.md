@@ -2,7 +2,7 @@
 
 A mod with more than one or two keys needs a menu, and players want to choose their own keys and numbers. This chapter builds both: a small menu drawn with ViceHook's boxes and text, and a settings file that the mod reads again while the game runs. It ends with what to do so that your mod gets along with other mods.
 
-The examples [06-menu](../examples/06-menu), [07-settings](../examples/07-settings) and [09-template](../examples/09-template) belong to this chapter. The shared parts are in `examples/common`: `menu_model.h`, `menu.h`, `keys.h`, `input.h`, `ini.h`, `settings.h` and `files.h`.
+The examples [06-menu](../examples/06-menu), [07-settings](../examples/07-settings), [09-template](../examples/09-template) and [10-places](../examples/10-places) belong to this chapter. The shared parts are in `examples/common`: `menu_model.h`, `menu.h`, `keys.h`, `input.h`, `ini.h`, `settings.h`, `settings_file.h` and `files.h`.
 
 ## Keys, held and pressed
 
@@ -20,7 +20,8 @@ if (input::comboPressed(keys::kLB | keys::kDpadUp)) { /* ... */ }  // both held,
 
 - `input::onKey` is the keyboard handler. It only writes down which keys are held and how often each went down.
 - `input::frame()` turns that into "pressed in this tick", and reads the controller. A tap shorter than one frame still counts.
-- The controller is read only while the game window is in front. ViceHook passes controller buttons on also while the game is only visible behind another window, and a player in another program should not open your menu by accident.
+- `input::padPressed(keys::kA)` is true in the tick in which one button went down.
+- The controller is read only while the game window is in front (`pad.h` checks). ViceHook passes controller buttons on also while the game is only visible behind another window, and a player in another program should not open your menu by accident.
 
 Why not ask Windows with `GetAsyncKeyState`? Because of other mods. While a menu keeps the keyboard from the game, the loader makes Windows' key functions answer "no key pressed" for those keys, to the whole game and so to every plugin too (ViceHook's documentation says so for `GetAsyncKeyState`). ViceHook's keyboard handler still gets the keys. The same goes the other way: while your menu holds the keys, a mod that asks Windows sees nothing. Dragon Mode's `src/game.cpp` reads all keys through the handler for this reason.
 
@@ -88,11 +89,11 @@ What `menu.h` does for you in `tick`:
 Two ViceHook functions keep input from the game. Both last one frame, so the menu calls them in every frame it is open:
 
 - `blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV)` keeps every key, and the D-pad, A and B, from the game.
-- `inputOwnerPush(module, name, block)` makes the menu the **owner** of the input until `inputOwnerPop`. ViceHook then keeps `block` from the game by itself, and another plugin that also uses an owner gets no keys while yours is on top. So two menus that are open at once do not both react to the same arrow key. Older versions may not have it; `menu.h` looks it up at run time through `newer.h` and uses `blockGameInput` when it is missing.
+- `inputOwnerPush(module, name, block)` makes the menu the **owner** of the input until `inputOwnerPop`. ViceHook then keeps `block` from the game by itself, and another plugin that also uses an owner gets no keys while yours is on top. So two menus that are open at once do not both react to the same arrow key. ViceHook has it since 0.21.0, and takes a plugin's owners away by itself when the plugin is unloaded. `menu.h` looks it up at run time through `newer.h` and uses `blockGameInput` when it is missing.
 
 A plugin that never uses an owner keeps getting its keys while your menu is open. Its hotkeys still work. That is ViceHook's rule, and it is why a key you choose for your mod should be one that other mods rarely use.
 
-Other controller buttons, like the triggers or the sticks, are kept from the game with `holdGamePad`. Older versions may not have it; `examples/08-fly` looks it up at run time and says in `ViceHook.log` when it is missing.
+Other controller buttons, like the triggers or the sticks, are kept from the game with `holdGamePad` (since ViceHook 0.31.0). `examples/08-fly` looks it up at run time and says in `ViceHook.log` when it is missing.
 
 ## Keys and buttons that players can change
 
@@ -148,11 +149,18 @@ From that table, `settings::write` makes a fresh file with every explanation, an
 
 ### Reading it again while the game runs
 
-Once a second, 07-settings asks Windows when the file was last saved (`files::savedAt`). When that changed, it reads the file again:
+Once a second, 07-settings calls its `look`:
 
-1. It makes a fresh set of values with the normal values in them.
-2. `settings::read` fills in every line it can use.
-3. Only then the fresh set replaces the one the mod uses. So a half-read file never shows.
+```cpp
+// A part: look() in examples/07-settings/settingsdemo.cpp.
+Values fresh;                       // a fresh set, with the normal values in it
+settings::Item items[kItems];
+describe(&fresh, items);            // the table, pointing at the fresh set
+if (!settings::look(g_file, items, kItems)) return;   // nothing changed since the last look
+g_now = fresh;                      // only now the mod uses the new values
+```
+
+`settings::look` (in `settings_file.h`) asks Windows when the file was last saved. Only when that changed does it read the file and fill in every line it can use. Only then the fresh set replaces the one the mod uses, so a half-read file never shows. When there is no file, it writes a fresh one with the normal values.
 
 Once a second is often enough for a player, and asking Windows for a date costs almost nothing. Do not read the whole file in every tick.
 
@@ -167,7 +175,17 @@ A player will write `size = big`, misspell a name, or delete a line. None of tha
 
 ### Writing it
 
-`files::writeAll` writes the file beside its place first (`SettingsDemo.ini.new`) and then puts it in place in one step. A crash or a power cut never leaves half a file behind. Dragon Mode does the same in its `src/settings.cpp`.
+`files::writeAll` writes the file beside its place first (`SettingsDemo.ini.new`) and then puts it in place in one step. A crash of the game never leaves half a file behind. Dragon Mode does the same in its `src/settings.cpp`.
+
+### A file the mod writes itself
+
+Settings are written by the player. Some mods also need to remember things themselves: places, a best time, a list of cars. `examples/10-places` keeps its places in `mods\Places\places.txt`, one line each:
+
+```text
+Place 1 = 120.50, -340.25, 21.00, 1.5708
+```
+
+It uses the same tools: `ini.h` takes the lines apart, `files::writeAll` writes the whole file safely, and `files::savedAt` tells when to read it again, so the player can rename or delete a place in Notepad while the game runs. The text part is in `places.h`, without any Windows code, and `examples/tests` tests it. Write such a file only when something changed, not in every tick.
 
 When the menu changes a setting, 09-template writes the whole file again from its table, so the change is kept for the next start. That keeps every explanation, but loses notes a player wrote into the file. Dragon Mode instead changes only the lines whose values changed and leaves everything else as the player wrote it; read its `settings::save()` if you want that.
 
@@ -181,17 +199,18 @@ files::setUp(module, L"SettingsDemo");               // in DllMain: the folder m
 files::log("read SettingsDemo.ini: %d lines could not be used", bad);   // a line with the time
 ```
 
-`files::log` starts the file anew when the game starts, stops it at 1 MB, and lets Notepad open it while the game runs. Write what helps you with a bug report: versions, what the mod decided and why, numbers you measured. Never write the player's Windows user name or folders into it: people post their logs in public.
+`files::log` starts the file anew when the game starts. After Insert the new copy of the plugin goes on in the same file, with a line `---- loaded again (Insert) ----`, so what happened before the reload is still there. It stops at 1 MB and lets Notepad open it while the game runs. Call `files::shutDown()` when the plugin is unloaded, so that the next copy can open the file. Write what helps you with a bug report: versions, what the mod decided and why, numbers you measured. Never write the player's Windows user name or folders into it: people post their logs in public.
 
 ## Living with other mods
 
 Players run several mods at once. Your mod is a guest in their game.
 
 - **Your own folder, your own file names.** Everything in `mods\YourMod\`. Never write into ViceHook's files or another mod's folder.
-- **Your own keys, changeable.** Choose keys that other mods rarely use, and let players change them. Recent ViceHook versions can list who uses which key (older versions may not): `inputClaim` says that your mod uses a key, and ViceHook's own menu shows all claims on its "Keys in use" page. It takes the key from nobody.
+- **Your own keys, changeable.** Choose keys that other mods rarely use, and let players change them. Since ViceHook 0.20.0, `inputClaim` says that your mod uses a key, and ViceHook's own menu shows all claims on its "Keys in use" page. It takes the key from nobody.
 - **An owner for your menu.** `menu.h` does that when ViceHook has `inputOwnerPush`, so that two open menus do not fight over the arrow keys.
 - **Put back what you change, also on a reload.** If two mods both set the weather, the last one wins. A mod that sets it once and lets go when it is done does less harm than one that sets it in every frame.
 - **Say what you need, and stay off without it.** Chapter 10 shows how.
+- **More:** [Living beside other mods](beside-other-mods.md) has the faults that real mods had there, and how they were cured.
 
 ## Try this
 
@@ -203,10 +222,11 @@ Players run several mods at once. Your mod is a guest in their game.
 
 ## When it does not work
 
-- **The menu does not open.** Another mod may take the key: try another one. With a controller, check `ViceHook.log` for `no getPadState`: then the plugin did not find it in your ViceHook (older versions may not have it), and only the keyboard works. Otherwise hold LB first, then press D-pad up.
-- **The menu opens, but the arrow keys also move something in the game.** Another plugin draws over yours and takes the keys. Check the first line of `ViceHook.log`.
-- **Two menus react to the same key.** One of them does not use an input owner, or your ViceHook has no `inputOwnerPush` (older versions may not have it).
+- **The menu does not open.** Another mod may take the key: try another one. With a controller, check `ViceHook.log` for `no getPadState`: then your ViceHook is older than 0.6.0, and only the keyboard works. Otherwise hold LB first, then press D-pad up, with the game window in front.
+- **The menu opens, but the arrow keys also move something in the game.** Something reads the keys past ViceHook. A mod that asks Windows directly still gets them, and so does a program outside the game. Close the other mods one by one to find it. If nothing changes, write down your PC build and ViceHook version and report it.
+- **Two menus react to the same key.** One of them does not use an input owner, or your ViceHook is older than 0.21.0 and has no `inputOwnerPush`.
 - **My key does nothing while another mod's menu is open.** That mod is the owner of the input. Close its menu.
 - **Changes in the settings file do nothing.** Is it the file in `mods\YourMod\`? Did you save it? Notepad's "Save as" may add `.txt`: check the file name with "File name extensions" on in Explorer. The mod reads it about once a second.
 - **The screen says a line cannot be used, and I do not see why.** Look at the mod's log: it names the line and the reason. A key name must be one of those in `keys.h`; a colour must have exactly 8 hexadecimal digits.
 - **The settings file is empty or gone.** Delete it: the mod writes a fresh one with the normal values.
+- **Nothing at all happens.** [When nothing happens](nothing-happens.md) goes through every check in order.

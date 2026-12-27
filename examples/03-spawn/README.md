@@ -8,14 +8,14 @@ Explained in [chapter 4](../../docs/04-talking-to-the-game.md).
 
 ## Build
 
-In "x64 Native Tools Command Prompt for VS 2022":
+Double-click `build.bat`, or type in a command window:
 
 ```bat
 cd /d C:\modding-guide\examples\03-spawn
 build.bat
 ```
 
-Result: `build\Spawn.asi`. Or build and copy in one go with `build.bat "C:\path\to\your\mods"`.
+Result: `build\Spawn.asi`. Or build and copy in one go with `build.bat "C:\path\to\your\mods"`, or by dropping the mods folder on `build.bat`.
 
 ## Install
 
@@ -27,10 +27,10 @@ Copy `build\Spawn.asi` into your mods folder, next to `ViceHook.dll`. Start the 
 - In a car, F7: a message `Spawn: car remembered. Get out and press F7`, and in `ViceHook.log` a line `Spawn: remembered model` with a 16-digit number.
 - On foot, F7: after a moment the same kind of car stands in front of you, facing the way you face, and a message `Spawn: here it is`.
 - On foot, F7 before you remembered a car: `Spawn: sit in a car and press F7 first`.
-- If your ViceHook has no `spawnVehicle` (older versions may not have it; the plugin looks it up at run time), F7 on foot says `Spawn: this ViceHook has no spawnVehicle`.
+- If your ViceHook is older than 0.3.0 and has no `spawnVehicle` (the plugin looks it up at run time), F7 on foot says `Spawn: this ViceHook has no spawnVehicle`.
 - After 10 cars: `Spawn: 10 cars already. Shift + F7 removes them`.
 - Shift + F7: the cars the mod made are gone. One you sit in stays, and the game may clear it away later.
-- Insert: the cars the mod made are gone (on a ViceHook without unload handlers, its next copy does it, see `examples/common/note.h`).
+- Insert: the cars the mod made are gone (on a ViceHook older than 0.10.0, without unload handlers, its next copy does it, see `examples/common/note.h`).
 
 ## Remove
 

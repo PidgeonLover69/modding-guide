@@ -1,6 +1,6 @@
 # 10. Not breaking other people's games
 
-Your mod will run on PCs you have never seen: other versions of the game, other PC builds, other graphics cards, other mods beside it. This chapter is about the habits that keep it from breaking those games: check before you act, stay off when something does not match, share hooks politely, survive a reload, stay fast. It ends with a test list to go through before every release.
+Your mod will run on PCs you have never seen: other versions of the game, other PC builds, other graphics cards, other mods beside it. This chapter is about the habits that keep it from breaking those games: check before you act, stay off when something does not match, keep threads apart, stay fast. It ends with a test list to go through before every release. Sharing hooks with other mods, loading late and surviving Insert have a page of their own: [Living beside other mods](beside-other-mods.md).
 
 `examples/09-template` has the checks of this chapter built in.
 
@@ -16,13 +16,13 @@ const uint32_t kOldestHook = 0x000200;  // 0.2.0, kept low on purpose
 if (getHookVersion() < kOldestHook) g_off = "this ViceHook is too old";
 ```
 
-For a single function, do not guess from the version: a version number does not tell you which functions a ViceHook has. Look the function up by name at run time (`newer.h`), use it only when it is there, and say so when it is missing. ViceHook may also answer `getHookFeature("name")` (older versions may not have it): 1 when the function works in this game, 0 when this ViceHook has it but it cannot work here, -1 when it does not have it.
+For a single function, do not guess from the version. Look the function up by name at run time (`newer.h`), use it only when it is there, and say so when it is missing. Since ViceHook 0.12.0, `getHookFeature("name")` also answers whether a function works in this game: 1 when it works, 0 when this ViceHook has it but it cannot work here, -1 when it does not have it. [examples/common](../examples/common/README.md#which-vicehook-you-need) lists since which version ViceHook has each function the guide uses.
 
 **The game's functions.** `nativeExists(id)` is TRUE when this version of the game has that native. Check every native your mod needs once, from your script, when it starts. 09-template keeps the ids in a list, `kNatives`, and stays off when one is missing.
 
 **The game's own code and memory.** A mod that only calls natives and ViceHook's functions needs no more: natives are found by their id on every version. A mod that reads or writes the game's memory, or calls into its code, needs much more, because every version moves everything:
 
-1. **The build stamp** (`getGameVersion()`) must be one you know. 09-template has a list for that, `kBuilds`, empty by default.
+1. **The build stamp** (`getGameVersion()`) must be one you know. 09-template has a list for that, `kBuilds`. It holds only 0 at first, which means any build; replace the 0 with the build stamps you know.
 2. **The bytes at every place you use** must be the ones you expect. A store version, a hotfix or a launcher can change code and keep the stamp. Dragon Mode's review found a place where Dragon Mode trusted the stamp alone; it now checks the code too.
 3. **Keep checksums, not bytes.** Your source is public, and the game's code must not be in it (chapter 11). Keep a checksum of the first bytes at each place instead, work out the same checksum in the running game, and compare the two numbers. Dragon Mode and Snowfall both use FNV-1a with 64 bits:
 
@@ -31,7 +31,7 @@ For a single function, do not guess from the version: a version number does not 
 // worked out once from the version you know. memRead never crashes on a bad address.
 bool sameCode(const uint8_t* place, size_t bytes, uint64_t expected) {
     typedef BOOL (*MemRead)(const void* address, void* out, size_t size);
-    const MemRead read = newer::find<MemRead>("memRead");
+    const MemRead read = newer::find<MemRead>("memRead");  // since ViceHook 0.12.0
     uint8_t copy[64];
     if (!read || bytes > sizeof copy || !read(place, copy, bytes)) return false;
     uint64_t sum = 0xCBF29CE484222325ull;  // FNV-1a, 64 bits
@@ -46,7 +46,7 @@ bool sameCode(const uint8_t* place, size_t bytes, uint64_t expected) {
 
 Memory you did not make can go away: an object the game freed, a pointer that pointed somewhere else in this version. Reading it crashes the game, not your mod.
 
-- **Use ViceHook's `memRead`** (older versions may not have it: look it up at run time, as above). It copies the bytes and answers FALSE, with nothing read, when any of them is not readable. It never crashes. `memWrite` is its partner for writing; it writes only into memory that is writable as it is, never into code.
+- **Use ViceHook's `memRead`** (since ViceHook 0.12.0: look it up at run time, as above). It copies the bytes and answers FALSE, with nothing read, when any of them is not readable. It never crashes. `memWrite` is its partner for writing; it writes only into memory that is writable as it is, never into code.
 - **If you guard reads yourself**, ask Windows first with `VirtualQuery` whether the memory is there and readable, and leave alone any page marked as a guard page. If you also catch faults (`__try` and `__except` in MSVC), catch only access violations. A filter that catches everything also eats the guard-page signal of another thread's stack, and that thread dies later for no visible reason. Dragon Mode's review found exactly that; its `src/guarded.h` now does it right.
 - **Check what you read.** A position should be a finite number of a sensible size; a count should be small. Dragon Mode's camera reader refuses a block with numbers that are not finite or are huge.
 
@@ -69,27 +69,14 @@ while (g_off) scriptWait(1000);  // stays off: no more game calls
 
 ## Threads
 
-- **Natives only on the script thread.** Your script, a keyboard handler between ticks, an unload handler. Anywhere else ViceHook refuses the call, the answer is zero, and the log says so once.
+- **Natives only from your script and your unload handler.** Not from `DllMain`, not from a keyboard handler, not from a thread of your own. Anywhere else ViceHook refuses the call, the answer is zero, and the log says so once. A keyboard handler runs on the script thread, but it is not a script: note the key there and act on it in your script.
 - **Your own thread for slow work.** Loading a big file or making graphics programs can take seconds. Do that on a thread of your own (Dragon Mode loads its model on one), and let the script pick up the result. That thread may not call natives.
-- **Stop your threads before the plugin is unloaded.** A thread that still runs when the DLL is gone crashes the game. Stop it in `DLL_PROCESS_DETACH`, or in an unload handler when your plugin may stay in memory (lesson 4 in chapter 8).
+- **Stop your threads before the plugin is unloaded.** A thread that still runs when the DLL is gone crashes the game. Stop it in `DLL_PROCESS_DETACH`, and also in an unload handler, because a plugin that a reload keeps in memory gets no `DLL_PROCESS_DETACH` ([Living beside other mods](beside-other-mods.md#insert-and-copies-that-stay)).
 - **Hooks run on the game's threads, several at once.** Keep them short. Share data with atomics or short locks. Never wait in a hook.
 
-## Two mods on one hook
+## Beside other mods, and Insert
 
-Many players run several mods that hook the same things. Behave like a guest:
-
-- **Keep what was there, and call it.** When you put your function in front of something, keep the function that stood there before, which may be another mod's, and call it. Never call "the real one" past it. Dragon Mode's review found both mods calling Windows' `d3d12.dll` directly instead of the function that held the place before, which cut out the other mod, or an overlay installed as `d3d12.dll`. Both were fixed.
-- **Watch for circles.** Two mods that each kept the other's function call each other forever. A flag per thread ("I am already inside") breaks the circle (lesson 5 in chapter 8).
-- **Use ViceHook's hooks where you can.** `hookInstall` (older versions may not have it) puts your function in front of a function of the game and gives you a way to call the function as it was. ViceHook takes it out for you before a reload, and refuses a second hook on the same function through `hookInstall`, so two plugins cannot end up in a circle there. Its `expected` bytes check would put the game's bytes into your source; check your checksum yourself first, as above, and pass none.
-- **Read the controller only while the game is in front.** Dragon Mode's review found both mods opening their menus from a controller while another program was in front. `examples/common/input.h` checks that.
-
-## Loading again with Insert
-
-A reload (chapter 2) unloads every plugin and loads them again.
-
-- **A simple plugin** only needs an unload handler that puts back what it changed (chapter 4). Every example from 03 on that changes the game has one. For a ViceHook without unload handlers they also leave a note for their next copy (`examples/common/note.h`, chapter 6).
-- **A plugin with hooks of its own, or with entries in other objects' tables,** may stay in memory after a reload: the game can still be inside one of its functions, and recent ViceHook versions keep such a plugin's old copy. Then the new copy loads beside it, and two copies run. Dragon Mode pins itself in memory on purpose and lets the second copy run the first copy's script (chapter 8, lesson 4). Decide early which way your mod goes.
-- **Test it.** Press Insert five times in a row, with your mod busy each time: one menu, one creature, one camera, no faults in the log.
+Two mods that hook the same thing, a mod that loads after the game set up its graphics, and a reload while a hook runs: [Living beside other mods](beside-other-mods.md) covers all three, with the faults Dragon Mode and Snowfall had and how they were cured. Read it before you write a hook.
 
 ## Performance
 
@@ -123,7 +110,7 @@ Go through this list with the build you will publish, not with the one before it
 
 **Leaving**
 
-- [ ] Insert five times while the mod is busy: everything comes back, one copy, no faults.
+- [ ] Insert five times while the mod is busy: everything comes back, one copy, no faults, and your own log goes on after each reload.
 - [ ] The game closes normally with the mod busy.
 - [ ] Nothing your mod made or changed is left after Insert: cars, player settings, camera, weather.
 - [ ] No save was made while the mod had the player.
@@ -149,5 +136,5 @@ Go through this list with the build you will publish, not with the one before it
 - **My mod says it stays off, and I do not know why.** Its own log says which check failed. With 09-template: `MyMod.log`, the line after the start line.
 - **It runs for me and crashes for others.** Ask for their `ViceHook.log`, their game version (`getGameVersion` in your log) and their other mods. A different build stamp, or a mod that hooks the same thing, are the usual causes.
 - **The game hangs when two mods are loaded.** Two mods call each other in a circle, or one waits for a lock the other holds. Load them one at a time to find out.
-- **The game crashes on Insert.** A thread of yours still runs, or the game still calls into your old copy. See "Loading again with Insert".
+- **The game crashes on Insert.** A thread of yours still runs, or the game still calls into your old copy. See [Living beside other mods](beside-other-mods.md).
 - **Frames drop with my mod.** Measure your tick and your hooks. A search without a limit, or a hook that works while the mod is off, are the usual causes.

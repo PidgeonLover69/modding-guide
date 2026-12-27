@@ -26,19 +26,37 @@ menu::Row g_rows[kRowCount] = {
     {"Weather", menu::Kind::Choice, 0, 0, 2, 1, kWeatherRow},
     {"Close", menu::Kind::Action, 0, 0, 1, 1, nullptr},
 };
-// For a ViceHook without unload handlers, see note.h: 1 for "Nothing hurts me", 2 for the weather.
+menu::Menu g_menu("My menu", g_rows, kRowCount);
+Ped g_safe;  // the character that "Nothing hurts me" was given to; the game may switch characters
+
+// For a ViceHook without unload handlers, see note.h: what is changed now, for the next copy.
 const char* const kNote = "GUIDE_MENU";
+struct Left {
+    int weather = 0;  // 1 while the menu set the weather
+    Ped safe;         // the character that nothing hurts, or empty
+};
 void keepNote() {
-    const int left = (g_rows[kSafe].value ? 1 : 0) | (g_rows[kWeather].value ? 2 : 0);
-    if (left) note::leave(kNote, &left, sizeof left);
+    Left left;
+    left.weather = g_rows[kWeather].value ? 1 : 0;
+    left.safe = g_safe;
+    if (left.weather || left.safe.valid()) note::leave(kNote, &left, sizeof left);
     else note::remove(kNote);
 }
-menu::Menu g_menu("My menu", g_rows, kRowCount);
+
+// Gives "Nothing hurts me" to the character played now, and takes it from the one before.
+void makeSafe(bool on) {
+    const Ped me = PLAYER::PLAYER_PED_ID();
+    if (g_safe.valid() && (!on || g_safe != me) && ENTITY::DOES_ENTITY_EXIST(g_safe)) ENTITY::SET_ENTITY_INVINCIBLE(g_safe, FALSE);
+    g_safe = Ped{};
+    if (on && me.valid() && ENTITY::DOES_ENTITY_EXIST(me)) {
+        ENTITY::SET_ENTITY_INVINCIBLE(me, TRUE);
+        g_safe = me;
+    }
+}
 
 // Puts back what the menu changed. Also runs from the unload handler, so it does not wait.
 void putBack() {
-    const Ped me = PLAYER::PLAYER_PED_ID();
-    if (g_rows[kSafe].value && me.valid() && ENTITY::DOES_ENTITY_EXIST(me)) ENTITY::SET_ENTITY_INVINCIBLE(me, FALSE);
+    makeSafe(false);
     g_rows[kSafe].value = 0;
     if (g_rows[kWeather].value) {
         MISC::CLEAR_OVERRIDE_WEATHER();
@@ -59,7 +77,7 @@ void act(int row) {
             if (alive) ENTITY::SET_ENTITY_HEALTH(me, ENTITY::GET_ENTITY_MAX_HEALTH(me, FALSE), Entity{}, FALSE, FALSE);
             break;
         case kSafe:
-            if (alive) ENTITY::SET_ENTITY_INVINCIBLE(me, g_rows[kSafe].value ? TRUE : FALSE);
+            makeSafe(g_rows[kSafe].value != 0);
             break;
         case kHour:
             CLOCK::SET_CLOCK_TIME(g_rows[kHour].value, 0, 0, FALSE);
@@ -84,10 +102,10 @@ void scriptMain() {
     g_menu.openKey = keys::kHome;
     g_menu.openPad = keys::kLB | keys::kDpadUp;
     logLine(pad::available() ? "MyMenu: started. Home or LB + D-pad up opens it" : "MyMenu: started. Home opens it (no getPadState in this ViceHook, so no controller)");
-    int left = 0;
+    Left left;
     if (note::take(kNote, &left, sizeof left)) {  // the copy before a reload left something changed
-        g_rows[kSafe].value = left & 1;
-        g_rows[kWeather].value = left & 2 ? 1 : 0;
+        g_safe = left.safe;
+        g_rows[kWeather].value = left.weather;
         putBack();
     }
     ULONGLONG again = 0;
@@ -105,8 +123,9 @@ void scriptMain() {
         // settings again twice a second). So while the row is on, this mod says it once a second.
         if (g_rows[kSafe].value && GetTickCount64() >= again) {
             again = GetTickCount64() + 1000;
-            const Ped me = PLAYER::PLAYER_PED_ID();
-            if (me.valid() && ENTITY::DOES_ENTITY_EXIST(me)) ENTITY::SET_ENTITY_INVINCIBLE(me, TRUE);
+            const Ped before = g_safe;
+            makeSafe(true);  // also follows a switch to another character
+            if (g_safe != before) keepNote();
         }
         g_menu.draw();
         scriptWait(0);

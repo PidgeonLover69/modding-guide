@@ -50,7 +50,8 @@ void remember(Vehicle car) {
 }
 
 // F7 on foot: a copy of the remembered car, 6 metres ahead. spawnVehicle waits a few frames,
-// so this runs in the script, never in the keyboard handler.
+// so this runs in the script, never in the keyboard handler. (If Insert comes during those
+// frames, the new car is not in g_cars yet, and the unload handler cannot remove it.)
 void spawnCopy(Ped me) {
     const newer::SpawnVehicle spawn = newer::spawnVehicle();
     if (!spawn) {

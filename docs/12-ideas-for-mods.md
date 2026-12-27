@@ -20,9 +20,9 @@ First step: start from `04-weather`'s line, and turn `ENTITY::GET_ENTITY_HEADING
 Chapters 3, 4.
 First step: add `MISC::SET_TIME_SCALE` (not yet in `natives.h`, `corroborated`; ViceHook's cookbook passes 1.0 for normal speed). Set 0.5 while the key is held, 1.0 when it is let go, and 1.0 in the unload handler.
 
-**Saved places.** Five places you can save and go back to, kept in a file between game sessions.
+**Saved places.** Places you can save and go back to, kept in a file between game sessions.
 Chapters 4, 5.
-First step: recipe 1 of chapter 4 in a copy of `09-template`, with one `Number` row for the slot and the places written into the settings file as text.
+First step: `examples/10-places` does it already. Give it a menu from `09-template` that lists the places by name.
 
 **Quick buttons.** The things you set often, one press each: full health, noon, clear weather.
 Chapters 3, 5.
@@ -38,6 +38,10 @@ First step: join `03-spawn` and `07-settings`: when 03-spawn remembers a model, 
 Chapters 4, 5, 9.
 First step: in `04-weather`, read `CLOCK::GET_CLOCK_HOURS` once a second and set the weather when the hour changes. Remember to give the game its weather back.
 
+**A pet or an escort.** Something you made that follows you around: a car, later a person.
+Chapters 4, 6.
+First step: `examples/11-follow` makes a copy of your car that follows you. Change how close it comes in `steer.h`, or make two that drive side by side.
+
 **A drone camera.** Leave the player standing and fly a camera freely around them.
 Chapters 4, 5, 6.
 First step: drive `05-camera`'s camera with `08-fly`'s flight model: use the model's position and heading for `SET_CAM_COORD` and `SET_CAM_ROT`, and never move the player.
@@ -46,9 +50,9 @@ First step: drive `05-camera`'s camera with `08-fly`'s flight model: use the mod
 Chapters 4, 6.
 First step: add `PED::IS_PED_JUMPING` (not yet in `natives.h`, `corroborated`). When it turns TRUE, give the player an upward speed with `ENTITY::SET_ENTITY_VELOCITY`. Then try `fly::step` with `hover = false` for the glide.
 
-**A race against the clock.** Save a start and a finish (recipe 1's spots), then race from one to the other with a timer on the screen and your best time in a file.
+**A race against the clock.** Save a start and a finish, then race from one to the other with a timer on the screen and your best time in a file.
 Chapters 3, 4, 5.
-First step: draw a timer with `GetTickCount64`, and check each tick how far the player is from the finish.
+First step: take the places file of `examples/10-places` for the start and the finish, draw a timer with `GetTickCount64`, and check each tick how far the player is from the finish.
 
 **A crowd director.** People around you run, or stand still, or follow you, on a key.
 Chapters 4, 5.
@@ -100,7 +104,7 @@ Then make the smallest version that does one thing, and grow it.
 
 ## When it does not work
 
-- **I do not know where to start.** Copy `09-template`, make it show one line of text that has to do with your idea, and go on from there.
+- **I do not know where to start.** Copy `09-template`, make it show one line of text that has to do with your idea, and go on from there. [From an idea to a finished mod](idea-to-mod.md) has every step.
 - **A native from this list does nothing.** It is `corroborated`: its name may not fit what it does in this game. Try it in ViceHook's console with different values, and look for others with similar names.
 - **My idea is too big.** Cut it until the first version can be done in an evening. A dragon started as a player that moves through the air.
 - **Someone already made it.** Then make it differently, or help them: the CONTRIBUTING file of their repository says how.

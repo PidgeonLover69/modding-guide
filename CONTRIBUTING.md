@@ -12,7 +12,8 @@ Fixes and new examples are welcome. Please keep to these rules, so that the guid
 ## Facts
 
 - Every function name, id, path, flag and number must come from ViceHook's public source, from Dragon Mode, or from code in this repository. If you are not sure, say so in the text or leave it out.
-- Build every example you change with `build.bat`, and run it in the game before you open a pull request. Say in the pull request what you tested and what you saw.
+- Build every example you change with `build.bat`, run the tests in `examples/tests`, and run the example in the game before you open a pull request. Say in the pull request what you tested and what you saw.
+- When a chapter shows an example file whole, the tests check that it still matches the file. Change both together.
 
 ## What never goes in
 

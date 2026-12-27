@@ -2,13 +2,13 @@
 
 In this chapter you install the tools, build the first example, put it into the game, and load it again without a restart. At the end you know where to look when something goes wrong.
 
-You need about 30 minutes, most of it for the download.
+You need about 30 minutes, plus the download of the build tools.
 
 ## Step 1: Make a copy of your saves
 
 Do this first, before you load any mod you are working on. The game saves by itself, also while mods run. A mod with a fault can leave things in a save that you do not want.
 
-1. Find your save folder. Where it is depends on your PC build. Recent ViceHook versions copy your saves by themselves when the game starts; older versions may not. Then `ViceHook.log` has a line with `save backup:` that names the save folder.
+1. Find your save folder. Where it is depends on your PC build: its own help says. ViceHook 0.31.0 and newer also copy your saves by themselves when the game starts, and then `ViceHook.log` has a line that starts with `save backup: complete` and names the save folder.
 2. Copy the whole save folder to a place outside the game's folders, for example `Documents\save-copy`.
 
 ViceHook's own copies go to `%LOCALAPPDATA%\ViceHook\save-backups`, the last 10 starts. They are on the same disk as your saves, so keep a copy of your own too.
@@ -44,39 +44,41 @@ C:\modding-guide
     02-button\
 ```
 
-## Step 4: Open the tools' command window
+## Step 4: Build the first example
 
-1. Open the Start menu and type `x64 Native`.
-2. Start **x64 Native Tools Command Prompt for VS 2022** (or the one for your version). A black window opens. In it, the compiler is ready to use.
-3. Type `cl` and press Enter.
+1. Open the folder `C:\modding-guide\examples\01-hello` in Explorer.
+2. Double-click `build.bat`. A black window opens. The first build takes a few seconds.
 
-You should see a line like this, with your own version number:
+The last lines should be:
 
 ```text
-Microsoft (R) C/C++ Optimizing Compiler Version 19.xx.xxxxx for x64
+Built C:\modding-guide\examples\01-hello\build\Hello.asi
+Press any key to continue . . .
 ```
 
-The examples' `build.bat` also finds the tools by itself in a normal command window. The x64 Native Tools window is the sure way.
+Press a key, and the window closes. The plugin is the file `build\Hello.asi` in the example's folder.
 
-## Step 5: Build the first example
+`build.bat` calls `examples\common\build-plugin.bat`, which does three things. The lines are in the file, so you can read them:
 
-In the same window, type:
+1. It finds the build tools (`find-msvc.bat`). They are not on the normal path of Windows.
+2. `lib` makes `build\ViceHook.lib` from `examples\common\loader.def`. That file lists the functions of `ViceHook.dll` that the examples use. The linker needs this list to connect your plugin to ViceHook. You do not need ViceHook's own SDK for this.
+3. `cl` compiles `hello.cpp` and links it into `build\Hello.asi`.
+
+## Step 5: The command window
+
+A double click is enough to build. A command window is quicker when you build often, and it keeps what the build said on the screen:
+
+1. Open the Start menu, type `cmd` and press Enter. A black window opens.
+2. Type these two lines, each followed by Enter. `cd` means "change directory", and `/d` lets it change the drive too, in case the guide is not on C:.
 
 ```bat
 cd /d C:\modding-guide\examples\01-hello
 build.bat
 ```
 
-The last line should be:
+It builds the same way, and ends with the same `Built ...` line, without waiting for a key.
 
-```text
-Built build\Hello.asi
-```
-
-`build.bat` does two things. Both lines are in the file, so you can read them:
-
-1. `lib` makes `build\ViceHook.lib` from `examples\common\loader.def`. That file lists the functions of `ViceHook.dll` that the examples use. The linker needs this list to connect your plugin to ViceHook. You do not need ViceHook's own SDK for this.
-2. `cl` compiles `hello.cpp` and links it into `build\Hello.asi`.
+You can also use **x64 Native Tools Command Prompt for VS 2022** from the Start menu. In it, the compiler is ready at once. Type `cl` and press Enter there, and you see a line like `Microsoft (R) C/C++ Optimizing Compiler Version 19.xx.xxxxx for x64`.
 
 ## Step 6: Put it into the game
 
@@ -92,7 +94,7 @@ After the game has loaded, you see a dark box at the top left with the text `Hel
 build.bat "D:\Games\MyPCBuild\mods"
 ```
 
-Use your own path. It builds, checks that `ViceHook.dll` is in that folder, and copies the plugin there.
+Use your own path. It builds, checks that `ViceHook.dll` is in that folder, and copies the plugin there. Without a command window: drag the mods folder in Explorer and drop it on `build.bat`.
 
 ## Step 7: Load it again without a restart
 
@@ -123,7 +125,7 @@ Lines that tell you a plugin did not load (from ViceHook's documentation):
 | The log says | Why |
 |---|---|
 | `did not load (Windows error 126)` | A DLL that the plugin needs is not there |
-| `did not load (Windows error 127): it needs ...` | The plugin imports ViceHook functions that your ViceHook does not have; older versions may not have every function. A plugin can look such functions up at run time instead (chapter 3) |
+| `did not load (Windows error 127): it needs ...` | The plugin imports ViceHook functions that your ViceHook does not have. The examples need ViceHook 0.2.0 or newer. A plugin can look newer functions up at run time instead (chapter 3) |
 | `did not load (Windows error 193)` | It is a 32-bit file, or not a DLL |
 | `did not load (Windows error 1114)` | Its own `DllMain` failed |
 
@@ -138,12 +140,13 @@ A bigger mod keeps a log of its own, in its own folder. Dragon Mode writes `mods
 
 ## When it does not work
 
-- **`cl` is not recognized.** You are in a normal command window and the tools are not installed, or not for 64 bit. Use "x64 Native Tools Command Prompt for VS 2022". If it is not in the Start menu, go back to step 2.
-- **`build.bat` says "The Visual Studio C++ tools were not found".** Same cause. Open the Visual Studio Installer, press **Modify** on the Build Tools, and tick "Desktop development with C++".
+- **`build.bat` says "The Visual Studio C++ tools were not found".** The build tools are not installed, or not for 64 bit. Open the Visual Studio Installer, press **Modify** on the Build Tools, and tick "Desktop development with C++". If there is no Visual Studio Installer, go back to step 2.
+- **You typed `cl` and it is not recognized.** That is normal in a plain command window: `build.bat` finds the tools by itself. In "x64 Native Tools Command Prompt" it means the same as the line above.
 - **`fatal error C1083: Cannot open include file: 'windows.h'`.** The Windows SDK is missing. In the Visual Studio Installer, press **Modify** and tick a "Windows 11 SDK" item on the right.
-- **A window opens and closes at once.** You double-clicked `build.bat`. Run it from the command window instead, so that you can read what it says.
+- **A window opens and closes at once.** That is an older copy of the guide, whose `build.bat` did not wait. Download the guide again, or run `build.bat` from a command window (step 5).
 - **`LINK : fatal error LNK1104: cannot open file 'build\Hello.asi'`.** Something holds the file open. Close the program that has it open, or delete the `build` folder and build again.
-- **"Could not copy it there".** The game may hold the file. This should not happen with a recent ViceHook, which loads a copy. Close the game, copy, and start it again.
+- **"Could not copy it there".** The game may hold the file. ViceHook loads a copy of each plugin, so this should not happen; it can when ViceHook could not make its copies in `%TEMP%`. Close the game, copy, and start it again.
 - **Nothing shows in the game.** Check that `Hello.asi` is in the same folder as `ViceHook.dll`, not in a folder inside it. Then look in `ViceHook.log` for a line with `Hello.asi`.
+- **More than this.** [When nothing happens](nothing-happens.md) goes through every check in order.
 - **The log says `no .asi plugins in ...`.** The folder it names is the real mods folder. Copy the plugin there.
 - **Insert does nothing.** Another program may take the key, or it was moved. The `ready:` line in `ViceHook.log` names the key. ViceHook's console also has a `reload` command.

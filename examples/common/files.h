@@ -9,7 +9,8 @@
 //
 // How to use it:
 //   - in DllMain, when the plugin is loaded: files::setUp(module, L"SettingsDemo");
-//   - from your script: files::log("started"), files::readAll(...), files::writeAll(...).
+//   - from your script: files::log("started"), files::readAll(...), files::writeAll(...);
+//   - in DllMain, when the plugin is unloaded: files::shutDown().
 // GetModuleFileNameW gives the plugin's path in the mods folder, even though ViceHook runs a
 // copy of it (ViceHook's documentation says so).
 #pragma once
@@ -27,7 +28,7 @@ inline HANDLE g_log = INVALID_HANDLE_VALUE;
 inline bool g_logTried;
 inline unsigned g_logBytes;
 
-// Appends b to a, if it fits. False when it does not.
+// Puts a and b one after the other into `out`. False when they do not fit.
 inline bool join(wchar_t* out, size_t cap, const wchar_t* a, const wchar_t* b) {
     size_t n = 0;
     const wchar_t* parts[2] = {a, b};
@@ -53,10 +54,7 @@ inline void setUp(HMODULE module, const wchar_t* name) {
     if (detail::join(folder, 600, self, name)) detail::join(detail::g_folder, 600, folder, L"\\");
 }
 
-// The plugin's own folder, like ...\mods\SettingsDemo\ (with the backslash at the end).
-inline const wchar_t* folder() { return detail::g_folder; }
-
-// The full path of a file in that folder. False when it does not fit into `out`.
+// The full path of a file in the plugin's own folder. False when it does not fit into `out`.
 inline bool path(const wchar_t* file, wchar_t* out, size_t cap) { return detail::join(out, cap, detail::g_folder, file); }
 
 // Makes the folder if it is not there yet.
@@ -76,7 +74,7 @@ inline int readAll(const wchar_t* file, char* buffer, int cap) {
 }
 
 // Writes a whole file. It writes a file beside it first and then puts that one in place, so a
-// crash or a power cut never leaves half a file behind.
+// crash of the game never leaves half a file behind.
 inline bool writeAll(const wchar_t* file, const char* text, size_t size) {
     wchar_t part[640];
     if (!detail::join(part, 640, file, L".new")) return false;
@@ -100,15 +98,29 @@ inline uint64_t savedAt(const wchar_t* file) {
 }
 
 // Writes one line with the time into the plugin's own log, Name.log in its folder. The log is
-// started anew each time the game starts, and stops growing at 1 MB. Notepad can open it while
-// the game runs. Only from your script (it is not made for several threads).
+// started anew when the game starts; after a reload (Insert) the new copy goes on in the same
+// file, so the lines from before the reload stay. It stops growing at 1 MB. Notepad can open it
+// while the game runs. Only from your script (it is not made for several threads).
 inline void log(const char* format, ...) {
     if (!detail::g_logTried) {
         detail::g_logTried = true;
-        wchar_t name[80], file[700];
+        wchar_t name[80], file[700], mark[90];
         makeFolder();
+        // A mark in the game's environment says that an earlier copy of this plugin already
+        // started the log in this run of the game (see note.h for the idea).
+        const bool marked = detail::join(mark, 90, L"GUIDE_LOG_", detail::g_name);
+        const bool again = marked && GetEnvironmentVariableW(mark, nullptr, 0) > 0;
         if (detail::join(name, 80, detail::g_name, L".log") && path(name, file, 700))
-            detail::g_log = CreateFileW(file, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            detail::g_log = CreateFileW(file, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                        again ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (detail::g_log != INVALID_HANDLE_VALUE) {
+            LARGE_INTEGER size = {};
+            GetFileSizeEx(detail::g_log, &size);
+            detail::g_logBytes = size.QuadPart > (1 << 20) ? (1u << 20) + 1 : unsigned(size.QuadPart);
+            SetFilePointer(detail::g_log, 0, nullptr, FILE_END);
+            if (marked) SetEnvironmentVariableW(mark, L"1");
+            if (again) log("---- loaded again (Insert) ----");
+        }
     }
     if (detail::g_log == INVALID_HANDLE_VALUE || detail::g_logBytes > (1u << 20)) return;
     char line[600];
@@ -128,6 +140,13 @@ inline void log(const char* format, ...) {
     DWORD put = 0;
     WriteFile(detail::g_log, line, DWORD(n), &put, nullptr);
     detail::g_logBytes += put;
+}
+
+// Call from DllMain when the plugin is unloaded: closes the log, so that the next copy of the
+// plugin can open it after a reload.
+inline void shutDown() {
+    if (detail::g_log != INVALID_HANDLE_VALUE) CloseHandle(detail::g_log);
+    detail::g_log = INVALID_HANDLE_VALUE;
 }
 
 }  // namespace files

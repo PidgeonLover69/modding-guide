@@ -1,6 +1,6 @@
 # 9. Weather and the look of the world
 
-Changing the weather is one of the easiest mods. Making a new kind of weather, like snow that the game does not have, is one of the hardest. This chapter shows where the border lies. It describes in general terms how a snow mod works, so that you can plan one of your own.
+Changing the weather is one of the easiest mods. Making a new kind of weather, like snow that the game does not have, is one of the hardest. This chapter shows where the border lies. It describes in general terms how a snow mod works, like [Snowfall](https://github.com/PidgeonLover69/snowfall-mod) (GPL 3.0, its source is public), so that you can plan one of your own.
 
 You need chapter 4 for the first half. For the second half you need [chapter 8](08-drawing-it-yourself.md).
 

@@ -18,6 +18,7 @@ namespace {
 
 const int kKey = keys::kPageUp;
 const float kDistances[] = {4.5f, 7.0f, 11.0f};  // metres behind, on foot; a car gets twice as much
+const int kDistanceCount = int(sizeof kDistances / sizeof kDistances[0]);
 
 int g_cam = -1;            // the game's number for our camera; -1 while there is none
 int g_distance = 1;        // which of kDistances
@@ -108,7 +109,7 @@ void scriptMain() {
                             !CAM::IS_SCREEN_FADED_OUT() && !STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS();
         if (input::pressed(kKey)) {
             if (input::down(keys::kShift)) {
-                g_distance = (g_distance + 1) % 3;
+                g_distance = (g_distance + 1) % kDistanceCount;
             } else if (g_cam >= 0) {
                 giveBack(true);
             } else if (!usable) {

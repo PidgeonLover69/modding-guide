@@ -5,7 +5,8 @@
 //
 // This file has no Windows code in it, so examples/tests can test it on any computer.
 // Key codes are Windows' virtual-key codes (Microsoft's page "Virtual-Key Codes" lists them).
-// Controller bits are the same numbers as pad.h and XINPUT_GAMEPAD_* in Windows' xinput.h.
+// Controller buttons are bits, the same numbers as XINPUT_GAMEPAD_* in Windows' xinput.h. pad.h
+// reads the controller with them.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -20,7 +21,7 @@ enum : int {
     kNum0 = 0x60, kF1 = 0x70, kScrollLock = 0x91,
 };
 
-// Controller buttons, as bits.
+// Controller buttons, as bits. LS and RS are the sticks pressed in.
 enum : uint16_t {
     kDpadUp = 0x0001, kDpadDown = 0x0002, kDpadLeft = 0x0004, kDpadRight = 0x0008,
     kMenu = 0x0010, kView = 0x0020, kLS = 0x0040, kRS = 0x0080,

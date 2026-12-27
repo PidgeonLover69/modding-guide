@@ -2,7 +2,7 @@
 
 In chapter 3 you called four game functions to fill up the player's health. This chapter is about all the others: how a call works, how to find the right function, how to keep hold of the things in the world, how to wait for the game without freezing it, and how to leave the game as you found it. At the end are seven small recipes you can paste into a plugin.
 
-The examples [03-spawn](../examples/03-spawn), [04-weather](../examples/04-weather) and [05-camera](../examples/05-camera) belong to this chapter.
+The examples [03-spawn](../examples/03-spawn), [04-weather](../examples/04-weather), [05-camera](../examples/05-camera), [10-places](../examples/10-places) and [11-follow](../examples/11-follow) belong to this chapter.
 
 ## How a call works
 
@@ -62,11 +62,27 @@ The player is a ped like any other. `PLAYER::PLAYER_PED_ID()` gives its handle, 
 
 ## Making things
 
-The game has no simple native that makes a car or a person in one call. Its own natives for that run over several frames. ViceHook gives plugins functions that do the whole job: `spawnVehicle`, `spawnPed` and `spawnObject`. Older versions may not have them; the recipe looks `spawnVehicle` up at run time and says so when it is missing. Each takes the game's 64-bit model key, a position, for cars and people a heading, and waits a few frames for the thing to appear.
+The game has no simple native that makes a car or a person in one call. Its own natives for that run over several frames. ViceHook gives plugins functions that do the whole job: `spawnVehicle`, `spawnPed` and `spawnObject`, since ViceHook 0.3.0. The examples look `spawnVehicle` up at run time and say so when it is missing. Each takes the game's 64-bit model key, a position, for cars and people a heading, and waits a few frames for the thing to appear.
 
 Where does a model key come from? You can copy one from something that is already in the world: `ENTITY::GET_ENTITY_MODEL(car)` gives the key of a car. That is what `examples/03-spawn` does, so it needs no list of the game's models. ViceHook's console shows the key of the car you sit in too (`GET_ENTITY_MODEL veh`), and ViceHook's documentation explains how keys are made from model names.
 
 Because `spawnVehicle` waits, call it only from your script: never from a keyboard handler, never from an unload handler.
+
+### Moving what you made, tick by tick
+
+A thing you made can also be moved in every tick. `examples/11-follow` makes a copy of your car and lets it follow you. Its steering is arithmetic in a file of its own, `steer.h`: each tick it reads where the car and the player are, works out a speed toward the player that ends 8 metres away, and gives it to the car:
+
+```cpp
+// A part: the end of steerCar in examples/11-follow/follow.cpp.
+if (a.vx != 0 || a.vy != 0) {
+    Vector3 rotation = ENTITY::GET_ENTITY_ROTATION(g_car, 2);
+    rotation.z = a.heading;
+    ENTITY::SET_ENTITY_ROTATION(g_car, rotation, 2, FALSE);
+}
+ENTITY::SET_ENTITY_VELOCITY(g_car, Vector3{a.vx, a.vy, vz});
+```
+
+`vz`, the speed up or down, is the car's own: the change of its height since the last tick, divided by the time since then. Measure that time with `QueryPerformanceCounter`. `GetTickCount64` moves in steps of about 16 milliseconds, so between two ticks it often says that no time passed. So it still falls and climbs hills by itself. Three things here were found in the game, not in any list. `SET_ENTITY_HEADING` also puts a car level, so on a slope it would lose its tilt; that is why the code changes only the heading in the rotation it has. With `TRUE` as the last value its wheels sank into the road; with `FALSE` they stay on it. And the speed comes last: set before the rotation, it was gone again and the car stood still. The same shape works for anything you steer: read, work out, set, in every tick, and stop when the player is gone or dead.
 
 ## Waiting for things to load
 
@@ -79,7 +95,7 @@ The way out is always the same: ask, then look again in each tick until it is th
 for (int i = 0; i < 50 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(who); ++i) scriptWait(100);
 ```
 
-`scriptWait(100)` gives the frame back to the game and comes back about 0.1 seconds later. So this loop lets the game run for up to 5 seconds. Meanwhile your script does nothing else; that is fine for a short wait. For a longer one, keep a time in a variable and look once per tick in your normal loop, so that your mod still draws and reacts.
+`scriptWait(100)` gives the frame back to the game and comes back about 0.1 seconds later. So this loop lets the game run for up to 5 seconds. Meanwhile your script does nothing else; that is fine for a short wait. For a longer one, keep a time in a variable and look once per tick in your normal loop, so that your mod still draws and reacts. `examples/10-places` waits that way: `goToNext` holds the player in the air and notes a time, and `arrive` looks once per tick whether the ground is there or the time is up.
 
 Never wait in `DllMain`, in a keyboard handler or in an unload handler. `scriptWait` does nothing there, and a loop around it never ends.
 
@@ -105,7 +121,7 @@ When you press Insert, ViceHook unloads every plugin and loads it again (chapter
 | Memory you wrote yourself | Write the old value back |
 | Threads you started | Stop them in `DLL_PROCESS_DETACH`, before the DLL is gone |
 
-The place for this is an **unload handler**: a function that ViceHook calls once, just before a reload unloads your plugin. It runs on the script thread, so natives work in it. It must not wait. It does not run when the game closes, because then there is nothing to clean up. Older ViceHook versions may not have it. The examples look it up at run time through `newer.h`, so that they still load on a ViceHook without it:
+The place for this is an **unload handler**: a function that ViceHook calls once, just before a reload unloads your plugin. It runs on the script thread, so natives work in it. It must not wait. It does not run when the game closes, because then there is nothing to clean up. ViceHook has it since version 0.10.0. The examples look it up at run time through `newer.h`, so that they still load on an older ViceHook:
 
 ```cpp
 // A part: in DllMain, when the plugin is loaded. cleanUp is your own function.
@@ -120,7 +136,11 @@ For a ViceHook without unload handlers, the same examples also leave a note whil
 
 Each recipe is one task, written as a few functions. They are parts: paste one into the frame below, and call its function where the frame says. Every native in them is in `examples/common/natives.h`; every ViceHook function in `loader.h` or `newer.h`.
 
-The frame is a whole plugin. Make a folder beside the examples, for example `examples\recipes`, save this as `recipes.cpp`, and copy `build.bat` from `03-spawn` with `spawn.cpp` and `Spawn` changed to `recipes.cpp` and `Recipes`.
+The frame is a whole plugin. Make a folder beside the examples, for example `examples\recipes`, save this as `recipes.cpp`, and make a `build.bat` beside it with this one line:
+
+```bat
+call "%~dp0..\common\build-plugin.bat" "%~dp0" Recipes recipes.cpp %*
+```
 
 ```cpp
 // Recipes: a frame for the recipes of chapter 4. F7 calls the recipe; Shift + F7 calls its
@@ -167,6 +187,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     } else if (reason == DLL_PROCESS_DETACH) {
         keyboardHandlerUnregister(input::onKey);
         scriptUnregister(module);
+        files::shutDown();
     }
     return TRUE;
 }
@@ -211,7 +232,7 @@ void goToSpot() {
 }
 ```
 
-`SET_ENTITY_COORDS` with `FALSE, FALSE, FALSE, FALSE, -1.0` is how ViceHook's own cookbook calls it. To teleport to a place without knowing its height, ask the game for the ground first; `examples/08-fly` has a function `groundBelow` that does.
+`SET_ENTITY_COORDS` with `FALSE, FALSE, FALSE, FALSE, -1.0` is how ViceHook's own cookbook calls it. To teleport to a place without knowing its height, ask the game for the ground first; `examples/08-fly` has a function `groundBelow` that does. `examples/10-places` is the full version: up to ten places, kept in a file, and a wait that does not stop the mod.
 
 ### Recipe 2: Spawn a vehicle
 
@@ -269,20 +290,20 @@ Call `noonAndFog` on F7, `gameWeather` on Shift + F7 and in `onUnload`. `SET_CLO
 
 ### Recipe 4: A crowd that runs
 
-Everybody within 40 metres runs away from you. It asks ViceHook for the people near a point (`worldGetNear`; older versions may not have it, and the recipe says so) and gives each one the task to flee.
+Everybody within 40 metres runs away from you. It asks ViceHook for the people near a point (`worldGetNear`, since ViceHook 0.32.0; the recipe says so when it is missing) and gives each one the task to flee.
 
 ```cpp
 // A part: recipe 4, the people around you run away from you.
 void crowdRuns() {
-    const newer::WorldGetNear near = newer::worldGetNear();
-    if (!near) {
+    const newer::WorldGetNear getNear = newer::worldGetNear();  // not "near": Windows' headers take that word
+    if (!getNear) {
         showNotification("This ViceHook has no worldGetNear");
         return;
     }
     const Ped me = PLAYER::PLAYER_PED_ID();
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(me, FALSE);
     Entity people[48];
-    int found = near(VH_WORLD_PEDS, &at, 40.0f, people, 48);
+    int found = getNear(VH_WORLD_PEDS, &at, 40.0f, people, 48);
     if (found > 48) found = 48;  // there may be more than fit
     int told = 0;
     for (int i = 0; i < found; ++i) {
@@ -351,7 +372,7 @@ The five values after the position are the ones ViceHook's own menu passes: 2, 1
 
 ### Recipe 7: A sound of your own
 
-Plays a sound file from the plugin's own folder, `mods\Recipes\hello.wav`, through Windows, with ViceHook's `audioPlay` (older versions may not have it, and the recipe says so). Use a sound you made yourself, or one whose licence lets you share it (chapter 11). WAV and MP3 both work.
+Plays a sound file from the plugin's own folder, `mods\Recipes\hello.wav`, through Windows, with ViceHook's `audioPlay` (since ViceHook 0.14.0; the recipe says so when it is missing). Use a sound you made yourself, or one whose licence lets you share it (chapter 11). WAV, MP3, AAC, FLAC and WMA work, up to about 12 minutes.
 
 ```cpp
 // A part: recipe 7, a sound of your own.
@@ -382,7 +403,8 @@ The volume goes from 0 to 1, and `FALSE` plays it once. The sound does not follo
 - **A native does nothing, or answers 0.** Look in `ViceHook.log`: a native that crashed is named there. Check the id and the argument types against ViceHook's list. Call it in ViceHook's console with the same values. A `corroborated` or `guide` native may simply not do what its name says.
 - **The game crashes on a call.** Most often a pointer argument that is not aligned to 16 bytes, or a handle where a number belongs. Comment calls out one by one until it stops.
 - **`spawnVehicle` answers FALSE.** `ViceHook.log` says why. Most often the 98-car limit (shared by all plugins), or a model key that is not a vehicle.
-- **Things stay behind after Insert.** Your plugin has no unload handler, or your ViceHook has none (older versions may not have it) and your plugin leaves no note (`note.h`). The log line `Spawn: started` should come again after the reload.
+- **Things stay behind after Insert.** Your plugin has no unload handler, or your ViceHook is older than 0.10.0 and your plugin leaves no note (`note.h`). The log line `Spawn: started` should come again after the reload.
 - **The player falls through the ground after a teleport.** The ground was not loaded yet. Wait for `HAS_COLLISION_LOADED_AROUND_ENTITY`, as in recipe 1.
 - **The game stutters while your mod runs.** Your tick is too slow. Measure it. Move searches and loops out of the tick, and do them every half second.
 - **The camera stays the mod's after an error.** Press Insert: the unload handler or the note (`note.h`) gives it back. If not, your plugin has neither for the camera. Restarting the game always helps.
+- **Nothing at all happens.** [When nothing happens](nothing-happens.md) goes through every check in order.

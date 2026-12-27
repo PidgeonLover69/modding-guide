@@ -28,6 +28,8 @@ The folder that holds `ViceHook.dll` is the **mods folder**. ViceHook loads ever
 
 ViceHook can also run mods written in Lua, a small scripting language. This guide uses C++ plugins, because they can do everything, also the things Lua cannot reach, like drawing your own 3D model.
 
+**If you have made plugins for another game before:** the frame is the one you know from other script hooks. `scriptRegister` in `DllMain`, a script that loops and calls `scriptWait` (ViceHook's own SDK also calls it `WAIT`), a keyboard handler, natives called by a 64-bit id. Three things differ. A handle and a position are 16 bytes each, not 4 and 12. The ids belong to this game only: a list of ids made for another game means nothing here. And Insert loads every plugin again while the game runs, so your plugin must put back what it changed (chapter 4). [Recipes at a glance](recipes.md) takes you to the code for common jobs.
+
 ## What happens when a plugin loads
 
 ViceHook does these steps for each `.asi` file (from ViceHook's documentation):
@@ -109,17 +111,7 @@ You can make many good mods with the script half alone. Chapters 3 to 6 stay the
 
 ## Words used in this guide
 
-| Word | Meaning |
-|---|---|
-| PC build | The program that runs the game on Windows |
-| ViceHook, the loader | The mod loader, `ViceHook.dll` |
-| Mods folder | The folder that holds `ViceHook.dll` and the plugins |
-| Plugin, `.asi` | A mod in C++: a Windows DLL with the ending `.asi` |
-| Script | The function of a plugin that runs beside the game's scripts |
-| Tick | One pass of the script's loop, usually once per frame |
-| Native | A function of the game, called by its id |
-| Handle | A value that stands for one person, car or object in the world |
-| Build stamp | A number that tells which version of the game's program runs. ViceHook's `getGameVersion` gives it |
+The words above, and the C++ words the examples use, are on one page: [Words](glossary.md).
 
 ## Try this
 

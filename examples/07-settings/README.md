@@ -6,20 +6,20 @@ The same file names a key and a controller combination that show a message, so y
 
 A line that cannot be used keeps its normal value. The mod says so once on the screen, and lists the lines in its own log, `mods\SettingsDemo\SettingsDemo.log`.
 
-The parts are in `examples/common`: `ini.h` and `settings.h` read the file, `files.h` reads and writes it on the disk and keeps the log. They are tested in `examples/tests`.
+The parts are in `examples/common`: `ini.h` and `settings.h` take the file apart, `settings_file.h` reads it again when it was saved, `files.h` reads and writes it on the disk and keeps the log. The text parts are tested in `examples/tests`.
 
 Explained in [chapter 5](../../docs/05-a-menu-and-settings.md).
 
 ## Build
 
-In "x64 Native Tools Command Prompt for VS 2022":
+Double-click `build.bat`, or type in a command window:
 
 ```bat
 cd /d C:\modding-guide\examples\07-settings
 build.bat
 ```
 
-Result: `build\SettingsDemo.asi`. Or build and copy in one go with `build.bat "C:\path\to\your\mods"`.
+Result: `build\SettingsDemo.asi`. Or build and copy in one go with `build.bat "C:\path\to\your\mods"`, or by dropping the mods folder on `build.bat`.
 
 ## Install
 
@@ -35,6 +35,7 @@ Copy `build\SettingsDemo.asi` into your mods folder, next to `ViceHook.dll`. Sta
 - Press Pause (the normal `key`), or press both sticks in (the normal `pad`): `SettingsDemo: you pressed the key or the buttons from the file`.
 - Change `key = Insert`, save: a message that Insert loads all plugins again, and Pause stays the key.
 - Delete the file while the game runs: within a second it is there again, with the normal values.
+- Insert: `SettingsDemo.log` goes on with a line `---- loaded again (Insert) ----` and a new start line.
 
 ## Remove
 

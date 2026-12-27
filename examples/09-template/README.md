@@ -15,21 +15,21 @@ Explained in [chapter 5](../../docs/05-a-menu-and-settings.md) and [chapter 10](
 ## Make it yours
 
 1. Copy the folder `09-template` to a new folder beside it, for example `examples\my-idea`.
-2. Rename `mymod.cpp` to a name of your own, and change `mymod.cpp` and `MyMod` in `build.bat` to match.
-3. In the `.cpp` file, change `MyMod` everywhere (the folder name in `files::setUp`, the file names, `kName`, the menu title).
+2. Rename `mymod.cpp` to a name of your own, and change `mymod.cpp` and `MyMod` in the last line of `build.bat` to match.
+3. In the `.cpp` file, change `MyMod` everywhere (the folder name in `files::setUp`, the file name in `g_file`, `kName`, the menu title).
 4. Look for `YOUR MOD` in the file. Each one marks a place to fill in: the natives you call, your menu rows, what the mod does in each tick, what to put back.
 5. Build and test as in chapter 2.
 
 ## Build
 
-In "x64 Native Tools Command Prompt for VS 2022":
+Double-click `build.bat`, or type in a command window:
 
 ```bat
 cd /d C:\modding-guide\examples\09-template
 build.bat
 ```
 
-Result: `build\MyMod.asi`. Or build and copy in one go with `build.bat "C:\path\to\your\mods"`.
+Result: `build\MyMod.asi`. Or build and copy in one go with `build.bat "C:\path\to\your\mods"`, or by dropping the mods folder on `build.bat`.
 
 ## Install
 
@@ -42,7 +42,7 @@ Copy `build\MyMod.asi` into your mods folder, next to `ViceHook.dll`. Start the 
 - Home: the menu `MyMod` with three rows. `Say hello` shows `Hello from MyMod.`. `Show the clock` turns the clock off and on, and the change is written into `MyMod.ini`.
 - Change `greeting` in `MyMod.ini` and save: `Say hello` shows the new text.
 - Change `menu_key = End`, save: End opens the menu, Home does not.
-- Insert: `unloaded` in `MyMod.log` (this needs ViceHook's unload handler; older versions may not have it), then the mod starts again.
+- Insert: `unloaded` in `MyMod.log` (this needs ViceHook's unload handler, since 0.10.0), then `---- loaded again (Insert) ----` and the start line again: the log goes on.
 
 To see "stays off": add a made-up id such as `0x0000000000000001ull` to `kNatives`, build and load. The screen says `MyMod stays off: this version of the game lacks a function the mod needs`, and the log names the id. Take it out again afterwards.
 

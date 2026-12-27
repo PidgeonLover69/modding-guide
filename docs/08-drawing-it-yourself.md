@@ -169,7 +169,7 @@ People will use your mod next to others. If two mods hook the same table, this c
 
 The rule: **take each table once. Never take it again while another mod's function stands there.** That is the first line of `takeOnce`. It is fine that the other mod now stands in front: it still calls you. Only when the driver has filled a table anew, so that the driver's own function stands there again, may you take it again.
 
-A circle can also do harm more quietly. A mod that meets its own calls again takes its own settings for the game's, and puts back the wrong ones. Dragon Mode, up to version 1.0.2, does not follow the rule everywhere: `enter` in `host.cpp` takes an entry back. Do not copy that part.
+A circle can also do harm more quietly. A mod that meets its own calls again takes its own settings for the game's, and puts back the wrong ones. Dragon Mode up to version 1.0.3 and Snowfall up to 1.0.1 did not follow the rule everywhere, and the two could lead each other in a circle. Dragon Mode 1.0.4 and Snowfall 1.0.2 changed how they put themselves between the game and the driver: now each leaves the other in its place. If you read an older copy of their source, do not copy that part. [Living beside other mods](beside-other-mods.md) has more such faults and their cures.
 
 ## Where to start in Dragon Mode
 

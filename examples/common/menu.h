@@ -7,9 +7,9 @@
 // Controller: the D-pad moves and changes, A uses a row, B closes the menu.
 // The menu opens and closes with a key and a controller combination you choose.
 //
-// While it is open, the game gets none of these keys and buttons. When ViceHook has inputOwnerPush
-// (older versions may not), the menu also becomes the "owner" of the input (newer.h, inputOwnerPush), so that another menu
-// that does the same does not react to the same keys meanwhile.
+// While it is open, the game gets none of these keys and buttons. When ViceHook has
+// inputOwnerPush (since 0.21.0, newer.h), the menu also becomes the "owner" of the input, so
+// that another menu that does the same does not react to the same keys meanwhile.
 //
 // How to use it: see examples/06-menu. In short, every tick after input::frame():
 //     const menu::Answer a = myMenu.tick(module);   // opens, closes, moves, changes
@@ -38,7 +38,8 @@ public:
         if (open) {
             if (const auto push = newer::inputOwnerPush()) owner_ = push(module, title_, VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
         } else {
-            if (owner_) if (const auto pop = newer::inputOwnerPop()) pop(owner_);
+            const auto pop = newer::inputOwnerPop();
+            if (owner_ && pop) pop(owner_);
             owner_ = 0;
             waitForRelease_ = true;  // the game never sees the second half of the press that closed it
         }
@@ -47,9 +48,7 @@ public:
     // Call once per tick, after input::frame(). Returns what happened in the menu this tick.
     Answer tick(HMODULE module) {
         const double now = double(GetTickCount64()) / 1000.0;
-        const pad::State& p = input::padState();
-        const uint16_t before = padBefore_;  // the buttons one tick earlier
-        padBefore_ = p.buttons;
+        const uint16_t buttons = input::padState().buttons;
         const bool keyHit = openKey && input::pressed(openKey);
         const bool padHit = openPad && input::comboPressed(openPad);
         if (openPad && input::comboDown(openPad)) blockGameInput(VH_BLOCK_PAD_NAV);  // the D-pad half of the combination
@@ -60,7 +59,7 @@ public:
             return answer;
         }
         if (waitForRelease_) {
-            const bool still = input::down(keys::kBackspace) || (openKey && input::down(openKey)) || (p.buttons & (pad::kB | openPad));
+            const bool still = input::down(keys::kBackspace) || (openKey && input::down(openKey)) || (buttons & (keys::kB | openPad));
             if (still) blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
             else waitForRelease_ = false;
         }
@@ -68,19 +67,17 @@ public:
         if (!owner_) blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);  // ViceHook does this for an owner
 
         // Up, Down, Left and Right repeat while held. Use and Back do not.
-        const bool held[4] = {input::down(keys::kUp) || (p.buttons & pad::kDpadUp),
-                              input::down(keys::kDown) || (p.buttons & pad::kDpadDown),
-                              input::down(keys::kLeft) || (p.buttons & pad::kDpadLeft),
-                              input::down(keys::kRight) || (p.buttons & pad::kDpadRight)};
+        const bool held[4] = {input::down(keys::kUp) || (buttons & keys::kDpadUp),
+                              input::down(keys::kDown) || (buttons & keys::kDpadDown),
+                              input::down(keys::kLeft) || (buttons & keys::kDpadLeft),
+                              input::down(keys::kRight) || (buttons & keys::kDpadRight)};
         static const Press which[4] = {Press::Up, Press::Down, Press::Left, Press::Right};
         for (int i = 0; i < 4; ++i)
             if (repeat_[i].update(held[i], now) && answer.event == Event::None) answer = model.press(which[i]);
         if (answer.event == Event::None) {
-            const bool use = input::pressed(keys::kEnter) || ((p.buttons & pad::kA) && !(before & pad::kA));
-            const bool back = input::pressed(keys::kBackspace) || ((p.buttons & pad::kB) && !(before & pad::kB));
-            if (use) {
+            if (input::pressed(keys::kEnter) || input::padPressed(keys::kA)) {
                 answer = model.press(Press::Use);
-            } else if (back) {
+            } else if (input::pressed(keys::kBackspace) || input::padPressed(keys::kB)) {
                 answer.event = Event::Closed, answer.row = model.at;
                 setOpen(module, false);
             }
@@ -111,7 +108,6 @@ private:
     const char* title_;
     int owner_ = 0;
     bool waitForRelease_ = false;
-    uint16_t padBefore_ = 0;
     Repeat repeat_[4];
 };
 

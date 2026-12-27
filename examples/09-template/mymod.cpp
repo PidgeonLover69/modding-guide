@@ -4,17 +4,16 @@
 // unload handler that puts things back before a reload.
 // Part of the modding guide examples. MIT License, see LICENSE in the root of this repository.
 //
-// To make it yours: copy the folder, rename MyMod everywhere (this file, build.bat, the name in
-// files::setUp), then replace the parts marked "YOUR MOD". docs/10-not-breaking-other-peoples-games.md
+// To make it yours: copy the folder, rename MyMod everywhere (this file, build.bat, the names in
+// files::setUp and g_file), then replace the parts marked "YOUR MOD". docs/10-not-breaking-other-peoples-games.md
 // explains the checks.
 #include <stdio.h>
 
-#include "files.h"
 #include "input.h"
 #include "menu.h"
 #include "natives.h"
 #include "newer.h"
-#include "settings.h"
+#include "settings_file.h"
 
 namespace {
 
@@ -32,10 +31,11 @@ const uint64_t kNatives[] = {
     0x3D4E6E6637D30DF7ull,  // CLOCK::GET_CLOCK_HOURS
     0x47DC2440B1E9DDCEull,  // CLOCK::GET_CLOCK_MINUTES
 };
-// Game builds the mod is known to work on, by their build stamp (getGameVersion). Leave it empty
-// when the mod only calls natives: natives are found by their id on any build. A mod that reads
-// or writes the game's memory must list the builds it was made for, and stay off on any other.
-const uint32_t kBuilds[] = {0};  // 0: any build
+// Game builds the mod is known to work on, by their build stamp (getGameVersion). 0 means any
+// build: keep it so when the mod only calls natives, because natives are found by their id on
+// any build. A mod that reads or writes the game's memory must replace the 0 with the builds it
+// was made for, and stay off on any other.
+const uint32_t kBuilds[] = {0};
 const char* g_off = nullptr;  // why the mod stays off; nullptr while it may run
 
 // ---- Settings -----------------------------------------------------------------------------------
@@ -60,44 +60,23 @@ const char* const kHeading[] = {
     "MyMod. Save this file and the change counts within a second, also while you play.",
     "A line that cannot be used keeps its normal value. Delete this file to start over.",
 };
-wchar_t g_file[700];
-uint64_t g_seen = 0;
+settings::File g_file = {"MyMod.ini", kHeading, 2};
 
+// Writes the settings the mod uses now into the file, so a change from the menu is kept.
 void save() {
     settings::Item items[kItems];
     describe(&g_now, items);
-    static char text[4096];
-    const size_t n = settings::write(text, sizeof text, kHeading, 2, items, kItems);
-    files::makeFolder();
-    if (!n || !files::writeAll(g_file, text, n)) files::log("could not write MyMod.ini");
-    g_seen = files::savedAt(g_file);
+    settings::save(g_file, items, kItems);
 }
 
+// Reads the file again when it was saved since the last time, or writes a fresh one.
 void look() {
-    const uint64_t at = files::savedAt(g_file);
-    if (at == 0) {
-        g_now = Values{};
-        save();
-        files::log("wrote a fresh MyMod.ini");
-        return;
-    }
-    if (at == g_seen) return;
-    static char text[16384];
-    const int size = files::readAll(g_file, text, int(sizeof text));
-    if (size < 0) return;  // Notepad may hold it for a moment: the next look reads it
-    g_seen = at;
     Values fresh;
     settings::Item items[kItems];
     describe(&fresh, items);
-    const settings::Result r = settings::read(text, size_t(size), items, kItems);
+    if (!settings::look(g_file, items, kItems)) return;
     if (fresh.menuKey == 0 && fresh.menuPad == 0) fresh.menuKey = keys::kHome;  // the menu must stay reachable
     g_now = fresh;
-    if (r.bad) {
-        files::log("MyMod.ini: %d lines could not be used:\n%s", r.bad, r.all);
-        char line[240];
-        snprintf(line, sizeof line, "MyMod.ini, %s", r.first);
-        showNotification(line);
-    }
 }
 
 // ---- The menu -----------------------------------------------------------------------------------
@@ -127,8 +106,8 @@ void act(const menu::Answer& a) {
 // and in both logs, and then stays off: it calls nothing of the game any more.
 void check() {
     if (getHookVersion() < kOldestHook) g_off = "this ViceHook is too old";
-    bool knownBuild = kBuilds[0] == 0;
-    for (uint32_t b : kBuilds) knownBuild = knownBuild || b == getGameVersion();
+    bool knownBuild = false;
+    for (uint32_t b : kBuilds) knownBuild = knownBuild || b == 0 || b == getGameVersion();
     if (!g_off && !knownBuild) g_off = "this version of the game is not known";
     for (uint64_t id : kNatives) {
         if (g_off) break;
@@ -183,13 +162,13 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         g_module = module;
         DisableThreadLibraryCalls(module);
         files::setUp(module, L"MyMod");
-        files::path(L"MyMod.ini", g_file, 700);
         if (const newer::UnloadHandlerRegister f = newer::unloadHandlerRegister()) f(module, onUnload);
         keyboardHandlerRegister(input::onKey);
         scriptRegister(module, scriptMain);
     } else if (reason == DLL_PROCESS_DETACH) {
         keyboardHandlerUnregister(input::onKey);
         scriptUnregister(module);
+        files::shutDown();
     }
     return TRUE;
 }
