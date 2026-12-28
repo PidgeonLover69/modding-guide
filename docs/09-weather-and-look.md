@@ -90,6 +90,8 @@ Do not keep a list of ten thousand flakes in the script. The usual way:
 3. Compare each flake with the depth picture, so that walls hide it. Use the picture from above too, so that none fall under a roof.
 4. Let wind move them. When you move fast, stretch them a little.
 
+**Rain** works the same way, with streaks in place of flakes. A streak is as long as the way the drop falls while the picture is taken, and it leans with the wind. A few depths, up to about 40 m, are enough: ours cost less than 0.1 ms on a fast card. If there is no picture from above, draw no rain at all. Rain in a living room is worse than none.
+
 You can draw them before or after the picture is scaled up. Before: the upscaler may smear them, unless they have motion vectors. After: they stay sharp, but you have to keep them away from the menus and texts yourself.
 
 ## Why it must stay off when it is not sure

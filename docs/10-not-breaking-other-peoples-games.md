@@ -87,7 +87,7 @@ Two mods that hook the same thing, a mod that loads after the game set up its gr
 
 ## A test list before every release
 
-Go through this list with the build you will publish, not with the one before it. Write down what you saw.
+Go through this list with the build you will publish, not with the one before it. That also means: not with your test build, even when both come from the same source. One release build of ours failed where the test build had just passed. Write down what you saw.
 
 **Building**
 
@@ -107,6 +107,8 @@ Go through this list with the build you will publish, not with the one before it
 - [ ] A settings file with broken lines: the mod keeps the normal values and names the line once.
 - [ ] The player dies, falls into water, gets into a car, the screen fades to black, a mission starts: the mod hands back cleanly each time.
 - [ ] With another window in front, keys and the controller do nothing.
+- [ ] Jump far away while the mod is busy, stand close before a wall and turn back, walk under a roof: everything is there at once.
+- [ ] Everything the mod shows on the screen can be switched off, and nothing lies over the pause menu or the phone.
 
 **Leaving**
 
@@ -123,6 +125,7 @@ Go through this list with the build you will publish, not with the one before it
 **Cost**
 
 - [ ] Your tick takes far less than 1 ms. Your log says how much.
+- [ ] Play for an hour or longer. Write down the memory of the game at the start and at the end, once with your mod and once without. The game's own use can grow too, so only the difference between the two runs is yours.
 
 ## Try this
 

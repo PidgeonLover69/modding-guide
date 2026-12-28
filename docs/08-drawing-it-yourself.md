@@ -96,6 +96,7 @@ Three lessons, each from a real fault:
 - **Search only in the right table, and never past its end.** A draw points to a table of blocks. The camera is the first block of its size in one certain table. Version 1.0.0 looked in another table first, and also behind the end. There lie leftovers of earlier frames and of other cameras, and they look just as good. The result was a second dragon at a wrong place, several times a second in flight, and flickering light by day.
 - **The counter in the camera block is not a frame number.** It counts the small shifts of the picture, and starts over. At first Dragon Mode took it for a frame number, and left the dragon out of about 4 of 100 pictures. Now it compares the whole block.
 - **One order for each frame.** Several lists can ask for the same camera. Pose your model once for it, or the parts will not fit together.
+- **A slow frame is still one frame.** We once told frames apart by time: a gap of a few milliseconds meant a new one. When the game needed longer for one frame while the camera moved, it was counted as two. Then our drawing was laid twice, or counted as missing. Compare the camera itself, and use time only as a last help.
 
 Any of this memory can vanish while you read it. Read it guarded, as in [`guarded.h`](https://github.com/PidgeonLover69/dragon-mode/blob/main/src/guarded.h) (chapter 10).
 
@@ -124,7 +125,30 @@ The game's next draw expects the list as the game left it. Whatever you set, set
 
 You can only put back what you know. So follow the list from its start and note each setting. If you did not see the start, or something happens that you cannot follow, do not draw into that list.
 
+Two rules about descriptor heaps, from a fault that could crash the graphics driver (cured in Dragon Mode 1.0.5):
+
+- **A table belongs to its heap.** When the game changes the heap, forget every table you noted before. Never put back a table of another heap: the card would read from a wrong place.
+- **A list you did not hear from its beginning is not yours.** If your mod was switched off while the list was open, leave that list alone until it begins anew.
+
 Make the slow things ahead of time, on a thread of your own: loading the model, and above all the pipeline states. The driver can take ten seconds or more for them while the game runs.
+
+## Drawing over the finished picture
+
+Some things do not belong into the surfaces: rain near the camera, mist, a glow. You draw them late, over the picture. Three things we learned there:
+
+- **Plain grey does not stay grey.** The game tints its picture, and your layer does not get the same tint as the world. Our plain grey came out blue-green. Take your colour from the picture around it, for example from the sky just above, and make it lighter or darker.
+- **Ask for sky, not for distance.** Far buildings and the sky are both "far". Read the depth and paint only where nothing stands, if it belongs behind the town.
+- **Build your test scenes with the game's own measures.** Ours had clouds almost three times as high as they hang in the game. Everything looked right in the test and was hardly to be seen in the game. Read the real numbers once in the game and put them into the test.
+
+## Never miss a frame
+
+A thing that is missing in one single frame looks far worse than it sounds: the picture flashes, and whatever grows or moves seems to jump. We looked for that fault in the shapes, in the light and in the clock first. The real cause was simple: in every frame, one part of the mod said "nothing to draw" before another part said "draw this". So the drawing was switched off and on again all the time.
+
+- **Say it once in each frame.** Gather everything first, then give the drawing one finished order. Never "empty" first and the real thing after it.
+- **Do not switch off at once.** If something comes and goes, like a short light, let the drawing go on for a few seconds after it. Starting again costs you frames.
+- **Count.** Let the drawing count the frames in which it should have drawn and did not, and how often it had to start again. Write both numbers into your log, also in the build you publish. Both should be 0. Leave out frames that cannot show your thing, for example when the camera looks at a wall, or the number says nothing.
+- **Do not trust screenshots for this.** A screenshot hardly ever hits the one bad frame. Film at the full frame rate and compare each frame with the one before: a single odd frame differs from both its neighbours, while the neighbours are alike.
+- **Your recorder may not see everything.** When several programs hook the way to the screen, the one that hooked last comes first. Our own recorder took its picture before our rain was drawn, and the films showed no rain. Compare a film with a screenshot once.
 
 ## Test without the graphics card first
 
@@ -197,6 +221,8 @@ A good order: build Dragon Mode unchanged and run its test. Then put your own mo
 - **Your function is never called.** You hooked the shared table, and the driver uses one for each list. Or the device was made before your mod was loaded.
 - **The model is there, but in the wrong place, or it jumps.** You use the wrong camera block, or one of an old frame.
 - **It leaves trails or gets blurry when it moves.** The motion vectors are wrong or empty.
+- **It flashes, or it grows in jumps.** It is missing in single frames. Read "Never miss a frame".
+- **It is there in the test and hardly to be seen in the game.** Your test scene has other sizes, heights or brightness than the game.
 - **It is black, or shines like metal.** The packing of a target is wrong. Write one fixed value into one target at a time.
 - **Other things in the game flicker or vanish.** You did not put everything back. The test above finds this.
 - **The picture stands still, then the game ends.** The card got an order it could not finish. Go back to WARP and the debug layer. Do not try again and again on the card.

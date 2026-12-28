@@ -115,6 +115,17 @@ What these lists do not know: which buttons the game itself uses for what, and w
 - **LB opens the game's weapon wheel while it is held.** A quick LB and D-pad is fine; a slow one may flash the wheel up. Dragon Mode keeps the wheel back for a moment while LB is held, with a game function that needs the game's own control names, which this guide does not list.
 - **View opens the game's map at once, and then every script stands still**, yours too. So a combination with View can never be finished by a script. Dragon Mode works around it, and only one mod should do that at a time; better leave View out.
 
+We made this mistake with our own mods: a new one took the menu key of an older one, and its controller buttons started something in another. Dragon Mode uses End and Delete, Snowfall uses Page Down. Write down the keys of all your mods in one place, and test them together.
+
+## Things on the screen
+
+A meter, a warning, a small map, a message: whatever your mod shows while playing, somebody will not want it.
+
+- **One switch for everything, and one for each thing.** The mod must work just as well with all of them off.
+- **Let players change place and size.** Another mod may already sit in your corner.
+- **Hide them when the game shows its own things**: in the pause menu, and while the phone is out. Ours lay over the pause menu and the phone at first.
+- **Start with little.** Only show at first what the player needs. The rest waits in the menu.
+
 ## A settings file read while playing
 
 `examples/07-settings` keeps its settings in `mods\SettingsDemo\SettingsDemo.ini`. The first time it runs, it writes the file with a line of explanation above each setting:
