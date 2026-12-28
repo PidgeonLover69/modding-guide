@@ -14,7 +14,8 @@ You need chapters 4 and 10. The parts about hooks and graphics need chapter 8.
 | Snowfall 1.0.1 | After Insert, no snow until the next start of the game | The new copy did not get going again after the reload | Start again from nothing in every new copy, and test Insert with the mod busy |
 | Dragon Mode 1.0.4, Snowfall 1.0.2 | With both loaded: a warning that the two do not work together | Both put themselves between the game and the graphics driver, and could lead each other in a circle | Take each place once, and leave the other mod in its place |
 | Dragon Mode 1.0.4, Snowfall 1.0.2 | With another mod loaded first, and both late: "loaded too late" | The search for the graphics did not look past the other mod | Search past the functions of other mods |
-| Both mods, found later | The mod stayed off, as on an unknown version of the game | Another loader brought it in at the very start, before ViceHook knew the game | Wait until the game is known, then check. Check in your script, not in `DllMain` |
+| Dragon Mode 1.0.5, Snowfall 1.0.3 | The mod stayed off, as on an unknown version of the game | Another loader brought it in at the very start, before ViceHook knew the game | Wait until the game is known, then check. Check in your script, not in `DllMain` |
+| Dragon Mode 1.0.5 | After being put down far away, the player was held in place even though the game had moved them meanwhile | The mod waited for the ground and put the player back in every tick | When the game itself moves the player, stop holding: the game has the last word |
 
 Three lessons stand out. A mod must work when it is loaded late. A mod must survive Insert. And two mods that hook the same thing must each leave the other alone.
 
