@@ -81,6 +81,9 @@ Two mods that hook the same thing, a mod that loads after the game set up its gr
 ## Performance
 
 - **Measure** your tick and your hooks, as in chapter 4. ViceHook names a plugin that takes more than 5 ms of a frame.
+- **Measure at the same place, with nothing else running.** A film recorder in the background, a compiler, or a camera that stands 50 m further on changes the number more than your change does. Write down where the camera stood.
+- **Measure first, then build.** Before you take over an improvement from another project, measure how much of that problem you have. We looked at four at the end of 2026 and needed none: what cost their author 2 ms a frame cost us 0.08.
+- **Drawing is cheap, searching for the place is not.** One of our effects took 0.25 ms to draw and up to three times as much for trying out where to draw it. Remember the place that worked, and keep checking that it still does.
 - **With your mod off, cost nothing.** A hook that runs while the mod is off should do no more than one quick check and call on. Dragon Mode's review found its hooks, when off, doing one atomic load and a short search of at most 8 entries.
 - **Limit every search.** A search that runs per draw must have an upper bound, and must not run again for what it already looked at. Dragon Mode limits its own to 24 tries per change of pictures; the review found Snowfall searching on every draw and asked for the same.
 - **Spread work over frames,** and keep big lists from one frame to the next instead of asking the game again in every tick.
@@ -124,6 +127,7 @@ Go through this list with the build you will publish, not with the one before it
 
 **Cost**
 
+- [ ] A test run that ends early counts as failed. Ours once said "OK" for a run in which the game had closed itself: let the script ask for the last line of the run.
 - [ ] Your tick takes far less than 1 ms. Your log says how much.
 - [ ] Play for an hour or longer. Write down the memory of the game at the start and at the end, once with your mod and once without. The game's own use can grow too, so only the difference between the two runs is yours.
 
