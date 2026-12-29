@@ -128,6 +128,9 @@ Go through this list with the build you will publish, not with the one before it
 **Cost**
 
 - [ ] A test run that ends early counts as failed. Ours once said "OK" for a run in which the game had closed itself: let the script ask for the last line of the run.
+- [ ] A script that uses your menu looks where the menu is before it presses a key. Ours expected the first page, the menu opened on the last one used, and a run of an hour tested nothing.
+- [ ] If your mod has a map height or a height list: does it hold the ground, or the highest thing there? Ours held the roofs, and a harbour counted as a hill.
+- [ ] Your own sound can be heard over a busy street, and it obeys the off switch. A recording shows both: compare it with one from the same spot without your mod.
 - [ ] Your tick takes far less than 1 ms. Your log says how much.
 - [ ] Play for an hour or longer. Write down the memory of the game at the start and at the end, once with your mod and once without. The game's own use can grow too, so only the difference between the two runs is yours.
 

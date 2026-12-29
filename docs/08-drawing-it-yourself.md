@@ -143,6 +143,8 @@ Some things do not belong into the surfaces: rain near the camera, mist, a glow.
 - **Do not draw before the game has put its light in.** The same picture passes by several times in one frame, and the early ones are nearly black. If you draw into such a one, your thing is black too. Worse: later your own check says "already there", and it stays black. So look at the brightness of the picture first, and check afterwards that your thing is not only there, but lit.
 - **Do not count on a sky.** With the camera under water the game draws none. A check that waits for the sky then waits for good, and light that you take from the sky is gone. Have a second source, for example the average of the whole picture.
 - **The depth picture has two halves**, depth and stencil, and the game can switch them separately. Note the state of each half by itself. We got it wrong twice: once we took the state from the wrong place, Direct3D refused the whole list and the game ended; once we mixed up the halves, and our drawing stayed away for 2,590 frames.
+- **The game can make a second picture that nobody sees.** It comes just before the real one and looks the same to a hook. We drew into it as well, our light was measured from it, came out hundreds of times too bright, and everything was plain white for eight seconds. Find out which picture ends up on the screen, and leave the other one alone. And never keep a measured value for good: one wrong reading must be able to heal by itself.
+- **Do not cover up what you cannot tell apart.** We tried to paint over some old foam on the sand by taking the colour of the spot beside it. On our empty test beach it was perfect. In the game it copied cars and towels across the sand. We took it out again. Put many small objects into your test scene.
 
 ## Never miss a frame
 
@@ -153,6 +155,8 @@ A thing that is missing in one single frame looks far worse than it sounds: the 
 - **Count.** Let the drawing count the frames in which it should have drawn and did not, and how often it had to start again. Write both numbers into your log, also in the build you publish. Both should be 0. Leave out frames that cannot show your thing, for example when the camera looks at a wall, or the number says nothing.
 - **Do not trust screenshots for this.** A screenshot hardly ever hits the one bad frame. Film at the full frame rate and compare each frame with the one before: a single odd frame differs from both its neighbours, while the neighbours are alike.
 - **A check only finds what you taught it.** Ours counted missing frames and said "all good" while the thing was there, but black. Count that too, let a small script look for black stretches in the film, and look at the film yourself.
+- **After a camera cut, ask every place again at once.** The place in the frame that worked for the last view may not exist in the new one. Waiting a dozen frames until you notice is a dozen frames without your thing. In the same way, "it was there one frame ago" is no proof that it is there now: look at this frame's own depth.
+- **Try the view straight down from high up.** Without sky in the picture our code learned nothing from its own search and began again in every frame. The picture was right, but it cost three times as much.
 - **Your recorder may not see everything.** When several programs hook the way to the screen, the one that hooked last comes first. Our own recorder took its picture before our rain was drawn, and the films showed no rain. Compare a film with a screenshot once.
 
 ## Test without the graphics card first
@@ -193,6 +197,8 @@ The goal is 0 messages. Dragon Mode's test, [`tests/list_test.cpp`](https://gith
 What WARP cannot show: the tables of a real driver, other mods, and speed.
 
 Test each thing you draw **alone** as well. Our tests always had two things in the picture at once. When one stood there by itself in the game, a size was left at zero, and all light and every check came from the single pixel in the top left corner. Depending on what was in that corner, it looked right, turned black or was drawn four times over. It took us hours to find, and the test for it is a few lines.
+
+And go **close**. From the usual distance our surface looked right in every test. With the camera three metres away it looked like folded plastic: too few triangles, no fine structure, one round blob of sunlight. No automatic check complained. Look at everything you draw from three metres, from thirty and from three hundred.
 
 ## Two mods that draw
 
